@@ -15,6 +15,7 @@ export function runtimeConfig() {
     ORBIT_GOOGLE_CLIENT_ID?: string; ORBIT_GOOGLE_CLIENT_SECRET?: string;
     ORBIT_VOICE_CONNECTORS_JSON?: string;
     ORBIT_VOICE_AGENT_VERSIONS_JSON?: string;
+    ORBIT_PRIDE_VOICE_CONNECTOR_JSON?: string;
     ORBIT_HYBRID_VOICE_CLIENTS?: string;
     ORBIT_HYBRID_VOICE_URL?: string;
     ORBIT_HYBRID_VOICE_CALLER_ID?: string;

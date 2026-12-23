@@ -8,7 +8,7 @@ import { DEMO_CLIENT } from "./coaching-shared";
 
 const DAY=86400000;
 type Lead={id:string;name:string;brief:string;phone:string;client_id:string;call_consent_at:number|null;call_consent_evidence:string;opted_out_at:number|null;status:string;created_at:number};
-type Call={id:string;client_id:string;lead_id:string;phone:string;status:string;error_code:string|null;attempts:number;next_at:number;expires_at:number;active_attempt_id:string|null;created_at:number};
+type Call={campaign_id:string|null;id:string;client_id:string;lead_id:string;phone:string;status:string;error_code:string|null;attempts:number;next_at:number;expires_at:number;active_attempt_id:string|null;created_at:number};
 type Attempt={id:string;call_id:string;client_id:string;provider_id:string|null;token_hash:string;status:string;caller_number:string;result_hash:string|null;started_at:number};
 export async function getVoiceSettings(client:string) {
   const saved=await database().prepare("SELECT * FROM voice_settings WHERE client_id=?").bind(client).first<VoiceSettings>();
@@ -87,6 +87,7 @@ export async function processVoiceCalls(client?:string,transport:typeof fetch=fe
     FROM voice_calls v JOIN voice_settings s ON s.client_id=v.client_id
     WHERE v.status='queued' AND v.next_at<=?${client?" AND v.client_id=?":""}
     AND s.admin_enabled=1 AND s.client_enabled=1 AND s.test_mode=0
+    AND (v.campaign_id IS NULL OR EXISTS(SELECT 1 FROM voice_campaigns campaign WHERE campaign.id=v.campaign_id AND campaign.client_id=v.client_id AND campaign.status='running'))
     AND NOT EXISTS(SELECT 1 FROM voice_calls busy WHERE busy.client_id=v.client_id AND busy.status IN('dispatching','awaiting_result'))
       AND (SELECT COUNT(*) FROM voice_attempts a WHERE a.client_id=v.client_id AND a.started_at>=? AND a.started_at<?)<s.daily_limit
   ) WHERE position=1 ORDER BY next_at,id LIMIT 2`).bind(now,...params,dayStart,dayStart+DAY).all<Call>();
@@ -114,22 +115,24 @@ export async function processVoiceCalls(client?:string,transport:typeof fetch=fe
       db.prepare(`UPDATE voice_calls SET status='dispatching',active_attempt_id=?,attempts=attempts+1,updated_at=?,error_code=NULL
         WHERE id=? AND status='queued' AND next_at<=? AND expires_at>?
         AND EXISTS(SELECT 1 FROM voice_settings WHERE client_id=? AND admin_enabled=1 AND client_enabled=1 AND test_mode=0 AND revision=?)
+        AND (campaign_id IS NULL OR EXISTS(SELECT 1 FROM voice_campaigns campaign WHERE campaign.id=voice_calls.campaign_id AND campaign.client_id=voice_calls.client_id AND campaign.status='running'))
         AND NOT EXISTS(SELECT 1 FROM voice_calls v WHERE v.client_id=? AND v.status IN('dispatching','awaiting_result'))
         AND (SELECT COUNT(*) FROM voice_attempts WHERE client_id=? AND started_at>=? AND started_at<?)<? RETURNING id`).bind(attempt,now,call.id,now,now,call.client_id,cfg.revision,call.client_id,call.client_id,dayStart,dayStart+DAY,cfg.daily_limit),
       db.prepare(`INSERT INTO voice_attempts(id,client_id,call_id,attempt_number,token_hash,context_snapshot,settings_revision,caller_number,started_at)
-        SELECT ?,client_id,id,attempts,?,?,?,?,? FROM voice_calls WHERE id=? AND active_attempt_id=? AND status='dispatching'`).bind(attempt,tokenHash,JSON.stringify(voiceVariables(cfg,lead!,company!.name)),cfg.revision,connector.agentPhoneNumber,now,call.id,attempt),
+        SELECT ?,client_id,id,attempts,?,?,?,?,? FROM voice_calls WHERE id=? AND active_attempt_id=? AND status='dispatching'`).bind(attempt,tokenHash,JSON.stringify(voiceVariables(cfg,{...lead!,campaign:!!call.campaign_id},company!.name)),cfg.revision,connector.agentPhoneNumber,now,call.id,attempt),
     ]);
     if(!result[0].results.length)continue;
     // Recheck switches and contact eligibility after claiming, immediately before network I/O.
     const current=await db.prepare(`SELECT v.id FROM voice_calls v JOIN voice_settings s ON s.client_id=v.client_id JOIN leads l ON l.id=v.lead_id JOIN clients c ON c.id=v.client_id
       WHERE v.id=? AND v.active_attempt_id=? AND v.status='dispatching' AND c.active=1 AND s.admin_enabled=1 AND s.client_enabled=1 AND s.test_mode=0 AND s.revision=? AND l.opted_out_at IS NULL
+      AND (v.campaign_id IS NULL OR EXISTS(SELECT 1 FROM voice_campaigns campaign WHERE campaign.id=v.campaign_id AND campaign.client_id=v.client_id AND campaign.status='running'))
       AND NOT EXISTS(SELECT 1 FROM voice_suppression WHERE client_id=v.client_id AND phone=v.phone)`).bind(call.id,attempt,cfg.revision).first();
     if(!current){await db.batch([db.prepare("UPDATE voice_calls SET status='cancelled',error_code='settings_changed',updated_at=? WHERE id=? AND active_attempt_id=? AND status='dispatching'").bind(now,call.id,attempt),db.prepare("UPDATE voice_attempts SET status='cancelled',finished_at=? WHERE id=?").bind(now,attempt)]);continue;}
     const callback=`https://www.orbitflow.work/api/voice/webhook/${attempt}?token=${encodeURIComponent(token)}`;
     try {
       const providerId=connector.provider==="hybrid"
         ? await placeHybridCall(connector,cfg,lead!,company!.name,callback,attempt,transport)
-        : await placeSarvamCall(connector,cfg,lead!,company!.name,callback,attempt,transport);
+        : await placeSarvamCall(connector,cfg,{...lead!,campaign:!!call.campaign_id},company!.name,callback,attempt,transport);
       // A fast completion webhook may arrive before the outbound HTTP response.
       await db.batch([
         db.prepare("UPDATE voice_attempts SET provider_id=?,status=CASE WHEN status='dispatching' THEN 'awaiting_result' ELSE status END WHERE id=? AND (provider_id IS NULL OR provider_id=?)").bind(providerId,attempt,providerId),

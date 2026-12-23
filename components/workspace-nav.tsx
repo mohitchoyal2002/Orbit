@@ -1,22 +1,22 @@
-import { Activity, ArrowUpRight, CreditCard, Inbox, LogOut, MessageCircle, PhoneCall } from "lucide-react";
+import { Activity, ArrowUpRight, GraduationCap, UsersRound, CreditCard, Inbox, LogOut, MessageCircle, PhoneCall } from "lucide-react";
 import OrbitBrand from "./orbit-brand";
 import SubscribePrompt from "./subscribe-prompt";
 
 type Props = {
-  active: "inbox" | "operations" | "admissions" | "tracking" | "calling" | "subscription" | "whatsapp";
+  active: "inbox" | "operations" | "admissions" | "tracking" | "calling" | "subscription" | "whatsapp" | "team";
   websiteHref: string;
   portalHref: string;
   studioHref?: string;
   owner?: boolean;
   clientId?: string;
-  tracking: boolean;
-  whatsapp: boolean;
-  calling: boolean;
+  tracking?: boolean;
+  whatsapp?: boolean;
+  calling?: boolean;
   subscribed?: boolean;
   locked?: boolean;
 };
 
-export default function WorkspaceNav({ active, websiteHref, portalHref, studioHref = "/studio", owner = false, clientId, tracking, whatsapp, calling, subscribed = false, locked = false }: Props) {
+export default function WorkspaceNav({ active, websiteHref, portalHref, studioHref = "/studio", owner = false, clientId, tracking = true, whatsapp = false, calling = true, subscribed = false, locked = false }: Props) {
   const target = (path: string) => clientId ? `${path}?client=${encodeURIComponent(clientId)}` : path;
   const subscription = target("/subscription");
   const links = locked ? [] : [
@@ -24,6 +24,9 @@ export default function WorkspaceNav({ active, websiteHref, portalHref, studioHr
     ...(whatsapp ? [{ id: "whatsapp", title: "WhatsApp", href: target("/whatsapp"), Icon: MessageCircle }] : []),
     ...(tracking ? [{ id: "tracking", title: "AI tracking", href: target("/tracking"), Icon: Activity }] : []),
     ...(calling ? [{ id: "calling", title: "AI calling", href: target("/calling"), Icon: PhoneCall }] : []),
+    { id: "admissions", title: "Admissions", href: target("/coaching"), Icon: GraduationCap },
+    { id: "team", title: "Team", href: target("/team"), Icon: UsersRound },
+    { id: "advanced", title: "Operations", href: target("/portal/advanced"), Icon: Activity },
   ];
   return <header className="workspace-nav" data-workspace-nav>
     <a className="skip-link" href="#workspace-content">Skip to content</a>

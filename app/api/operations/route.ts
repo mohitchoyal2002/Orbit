@@ -2,13 +2,15 @@ import { createWorkspace } from "@/lib/workspaces";
 import { z } from "zod";
 import { database } from "@/db/connection";
 import { hashValue } from "@/lib/enquiries";
-import { body, clientAccess, endpoint, HttpError, identity, listActiveWorkspaces, monthBounds, ownerAccess, reply } from "@/lib/operations-access";
+import { body, clientAccess, endpoint, HttpError, identity, listActiveWorkspaces, monthBounds, ownerAccess, reply, workspaceRoles } from "@/lib/operations-access";
 import { addLead, connectionStatus, leadInput, processJobs, queueJob, reportMetrics, saveReport } from "@/lib/workflow-engine";
-import { leadStatuses, onboardingItems, requestCategories } from "@/lib/operations-shared";
+import { ensurePrideWorkspace } from "@/lib/pride";
+import { leadStatuses, onboardingItems, requestCategories, workflowTemplates } from "@/lib/operations-shared";
 
 export const GET = (request:Request) => endpoint(async()=>{
   const user=await identity(),db=database(),url=new URL(request.url),clientId=url.searchParams.get("client");
   if(!clientId){
+    if(user.owner)await ensurePrideWorkspace();
     const clients=await listActiveWorkspaces(user);
     const demand=user.owner?await db.prepare("SELECT category, COUNT(DISTINCT client_id) AS clients, COUNT(*) AS requests FROM feature_requests GROUP BY category ORDER BY clients DESC, requests DESC").all():null;
     return reply({owner:user.owner,clients,demand:demand?.results||[]});
@@ -26,15 +28,15 @@ export const GET = (request:Request) => endpoint(async()=>{
     db.prepare("SELECT id, title, body, content_hash, status, approved_hash, approved_at, revoked_at FROM case_studies WHERE client_id = ? ORDER BY updated_at DESC LIMIT 20").bind(clientId).all(),
     db.prepare("SELECT month, metrics, generated_at FROM monthly_reports WHERE client_id = ? ORDER BY month DESC LIMIT 12").bind(clientId).all(),
     db.prepare("SELECT category, description, created_at FROM feature_requests WHERE client_id = ? ORDER BY created_at DESC LIMIT 30").bind(clientId).all(),
-    user.owner?db.prepare("SELECT id, email, active, user_id IS NOT NULL AS claimed FROM memberships WHERE client_id = ? ORDER BY created_at DESC LIMIT 100").bind(clientId).all():Promise.resolve({results:[]}),
+    (user.owner||access.role==="admin")?db.prepare("SELECT id, email, role, active, user_id IS NOT NULL AS claimed FROM memberships WHERE client_id = ? ORDER BY created_at DESC LIMIT 100").bind(clientId).all():Promise.resolve({results:[]}),
   ]);
-  return reply({client:access.client,owner:user.owner,leads:leadRows.results.slice(0,50),hasMore:leadRows.results.length>50,page,totals,jobs:jobRows.results,alerts:alertRows.results,workflows:workflowRows.results,onboarding:checkRows.results,cases:caseRows.results,reports:reportRows.results.map(r=>({...r,metrics:JSON.parse(String(r.metrics))})),requests:requests.results,members:members.results,connections:connectionStatus(clientId),monthMetrics:await reportMetrics(clientId,month)});
+  return reply({client:access.client,owner:user.owner,role:access.role,leads:leadRows.results.slice(0,50),hasMore:leadRows.results.length>50,page,totals,jobs:jobRows.results,alerts:alertRows.results,workflows:workflowRows.results,onboarding:checkRows.results,cases:caseRows.results,reports:reportRows.results.map(r=>({...r,metrics:JSON.parse(String(r.metrics))})),requests:requests.results,members:members.results,connections:connectionStatus(clientId),monthMetrics:await reportMetrics(clientId,month)});
 });
 
 const client=z.string().uuid(), id=z.string().min(1).max(200), contentHash=z.string().regex(/^[a-f0-9]{64}$/);
 const schema=z.discriminatedUnion("action",[
   z.object({action:z.literal("createClient"),requestId:z.string().uuid(),name:z.string().trim().min(2).max(160),email:z.string().trim().email().max(254)}).strict(),
-  z.object({action:z.literal("addMember"),client,email:z.string().trim().email().max(254)}).strict(),
+  z.object({action:z.literal("addMember"),client,email:z.string().trim().email().max(254),role:z.enum(workspaceRoles).default("operator")}).strict(),
   z.object({action:z.literal("revokeMember"),client,id}).strict(),
   z.object({action:z.literal("rotateKey"),client}).strict(),
   z.object({action:z.literal("addLead"),client,lead:leadInput}).strict(),
@@ -57,13 +59,23 @@ export const POST=(request:Request)=>endpoint(async()=>{
     await ownerAccess();
     return reply(await createWorkspace(data,now),201);
   }
-  const {user}=await clientAccess(data.client);
-  if(["addMember","revokeMember","rotateKey","workflow","sendWhatsApp","retryJob","resolveJob","run","caseDraft"].includes(data.action)&&!user.owner)throw new HttpError(403,"Only the studio owner can perform this action.");
+  const access=await clientAccess(data.client,"operate"),{user}=access;
+  if(["rotateKey","workflow","sendWhatsApp","retryJob","resolveJob","run","caseDraft"].includes(data.action)&&!user.owner)throw new HttpError(403,"Only the studio owner can perform this action.");
+  if(["addMember","revokeMember"].includes(data.action))await clientAccess(data.client,"admin");
   switch(data.action){
-    case "addMember":
+    case "addMember":{
       // Reactivation preserves the original stable identity rather than rebinding an email.
-      await db.prepare("INSERT INTO memberships (id, client_id, email, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(client_id, email) DO UPDATE SET active = 1").bind(crypto.randomUUID(),data.client,data.email.toLowerCase(),now).run();break;
-    case "revokeMember":await db.prepare("UPDATE memberships SET active = 0 WHERE id = ? AND client_id = ?").bind(data.id,data.client).run();break;
+      const changed=await db.prepare(`INSERT INTO memberships (id, client_id, email, role, created_at) VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(client_id, email) DO UPDATE SET active=1,role=excluded.role
+        WHERE ?=1 OR memberships.role!='admin' OR excluded.role='admin' OR memberships.active=0
+        OR EXISTS(SELECT 1 FROM memberships other WHERE other.client_id=memberships.client_id AND other.id!=memberships.id AND other.active=1 AND other.role='admin')
+        RETURNING id`).bind(crypto.randomUUID(),data.client,data.email.toLowerCase(),data.role,now,+user.owner).first();
+      if(!changed)throw new HttpError(409,"Keep at least one active workspace admin.");break;
+    }
+    case "revokeMember":{
+      const changed=await db.prepare("UPDATE memberships SET active=0 WHERE id=? AND client_id=? AND (?=1 OR role!='admin' OR EXISTS(SELECT 1 FROM memberships other WHERE other.client_id=? AND other.id!=? AND other.active=1 AND other.role='admin')) RETURNING id").bind(data.id,data.client,+user.owner,data.client,data.id).first();
+      if(!changed)throw new HttpError(409,"Keep at least one active workspace admin. Ask the OrbitFlow owner if access needs recovery.");break;
+    }
     case "rotateKey":{
       const key=`orb_${crypto.randomUUID()}${crypto.randomUUID()}`;
       await db.prepare("UPDATE clients SET intake_key_hash = ? WHERE id = ?").bind(await hashValue(key),data.client).run();return reply({ok:true,intakeKey:key});

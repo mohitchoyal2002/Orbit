@@ -38,7 +38,7 @@ export async function createWorkspace(data: { requestId: string; name: string; e
   await db.batch([
     db.prepare("INSERT INTO clients(id,name,intake_key_hash,tracking_enabled,created_at) VALUES(?,?,?,0,?)")
       .bind(data.requestId, data.name, await hashValue(key), now),
-    db.prepare("INSERT INTO memberships(id,client_id,email,created_at) VALUES(?,?,?,?)")
+    db.prepare("INSERT INTO memberships(id,client_id,email,role,created_at) VALUES(?,?,?,'admin',?)")
       .bind(crypto.randomUUID(), data.requestId, data.email.toLowerCase(), now),
     ...workflowTemplates.map(template => db.prepare("INSERT INTO workflows(id,client_id,template) VALUES(?,?,?)")
       .bind(`${data.requestId}:${template.key}`, data.requestId, template.key)),

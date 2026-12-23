@@ -8,8 +8,8 @@ import { changeCampaign, findPeople, listChats, markRead, openChat, readThread, 
 import { connectWhatsApp, createTemplate, deleteTemplate, disconnectWhatsApp, refreshAccount, registerNumber, syncTemplates } from "@/lib/whatsapp-meta";
 import { REPLY_LIMIT, templateLanguages } from "@/lib/whatsapp-shared";
 
-async function access(client: string, change = false) {
-  const { user } = await clientAccess(client);
+async function access(client: string, change = false, admin = false) {
+  const { user } = await clientAccess(client, admin ? "admin" : change ? "operate" : "read");
   if (user.owner && !change) return user;
   if (!await database().prepare("SELECT id FROM clients WHERE id=? AND whatsapp_enabled=1").bind(client).first()) {
     throw new HttpError(403, user.owner ? "Turn on WhatsApp for this workspace in the admin dashboard first." : "WhatsApp marketing is disabled for this workspace.");
@@ -70,7 +70,7 @@ const schema = z.discriminatedUnion("action", [
 ]);
 
 export const POST = (request: Request) => endpoint(async () => {
-  const data = await body(request, schema, 24000), user = await access(data.client, true);
+  const data = await body(request, schema, 24000), user = await access(data.client, true, ["connect","register","disconnect","refresh","syncTemplates","createTemplate","deleteTemplate"].includes(data.action));
   switch (data.action) {
     case "connect": await connectWhatsApp(data.client, user.id, data); break;
     case "register": await registerNumber(data.client, data.pin); await syncTemplates(data.client); break;

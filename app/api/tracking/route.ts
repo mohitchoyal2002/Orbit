@@ -1,3 +1,4 @@
+import { PRIDE_CLIENT,PRIDE_SITE,ensurePrideWorkspace } from "@/lib/pride";
 import { z } from "zod";
 import { database } from "@/db/connection";
 import { body, clientAccess, endpoint, HttpError, identity, ownerAccess, reply } from "@/lib/operations-access";
@@ -49,6 +50,7 @@ export const POST=(request:Request)=>endpoint(async()=>{
 export const GET=(request:Request)=>endpoint(async()=>{
   const user=await identity(),db=database(),url=new URL(request.url),siteId=url.searchParams.get("site");
   if(!siteId){
+    if(user.owner)await ensurePrideWorkspace();
     const clients=user.owner?await db.prepare("SELECT c.id,c.name,s.is_demo FROM clients c LEFT JOIN coaching_settings s ON s.client_id=c.id WHERE c.active=1 ORDER BY c.name LIMIT 200").all():await db.prepare("SELECT c.id,c.name,s.is_demo FROM clients c LEFT JOIN coaching_settings s ON s.client_id=c.id JOIN memberships m ON m.client_id=c.id WHERE c.active=1 AND c.tracking_enabled=1 AND m.active=1 AND (m.user_id=? OR (m.user_id IS NULL AND m.email=?)) ORDER BY c.name LIMIT 200").bind(user.id,user.email).all();
     const sites=user.owner?await db.prepare("SELECT w.*,c.name AS client_name FROM widget_sites w JOIN clients c ON c.id=w.client_id WHERE c.active=1 ORDER BY w.created_at DESC LIMIT 200").all():await db.prepare("SELECT w.*,c.name AS client_name FROM widget_sites w JOIN clients c ON c.id=w.client_id JOIN memberships m ON m.client_id=c.id WHERE c.active=1 AND c.tracking_enabled=1 AND m.active=1 AND (m.user_id=? OR (m.user_id IS NULL AND m.email=?)) ORDER BY w.created_at DESC LIMIT 200").bind(user.id,user.email).all();
     return reply({owner:user.owner,clients:clients.results,sites:sites.results});
@@ -57,7 +59,13 @@ export const GET=(request:Request)=>endpoint(async()=>{
   if (!user.owner && !site.tracking_enabled) throw new HttpError(403,"Website tracking is disabled for this workspace.");
   const now=Date.now(),days=Number(url.searchParams.get("days")||30),page=Number(url.searchParams.get("page")||0);
   if(![7,30,90].includes(days)||!Number.isInteger(page)||page<0||page>10000)throw new HttpError(400,"Invalid report range.");
-  const since=now-days*86400000,visitor=url.searchParams.get("visitor");
+  const since=now-days*86400000;
+  if(siteId===PRIDE_SITE){
+    const counters=await db.prepare("SELECT day,event,count FROM anonymous_metrics WHERE client_id=? AND day>=? ORDER BY day DESC,event").bind(PRIDE_CLIENT,new Date(since).toISOString().slice(0,10)).all();
+    const submissions=await db.prepare("SELECT w.id,w.created_at,w.course,l.name,l.phone,l.email,l.call_consent_at FROM widget_submissions w JOIN leads l ON l.id=w.lead_id AND l.client_id=? WHERE w.site_id=? AND w.created_at>=? ORDER BY w.created_at DESC LIMIT 31 OFFSET ?").bind(PRIDE_CLIENT,PRIDE_SITE,since,page*30).all();
+    return reply({site,owner:user.owner,anonymous:{counters:counters.results},submissions:submissions.results.slice(0,30),hasMore:submissions.results.length>30,generatedAt:now});
+  }
+  const visitor=url.searchParams.get("visitor");
   if(visitor&&!/^[a-f0-9]{64}$/.test(visitor))throw new HttpError(400,"Invalid visitor.");
   if(visitor&&!await db.prepare("SELECT id FROM widget_visitors WHERE id=? AND site_id=? AND revoked_at IS NULL").bind(visitor,site.id).first())throw new HttpError(404,"Visitor unavailable.");
   if(url.searchParams.get("export")==="events"){

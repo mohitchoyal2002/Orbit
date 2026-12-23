@@ -83,3 +83,17 @@ test("renders sidebar skeletons deterministically", async () => {
   assert.equal(first, second);
   assert.match(first, /--skeleton-width:70%/);
 });
+
+test('Pride solar page keeps enquiry controls and all story chapters readable without motion', async () => {
+  const { default: PrideSite } = await vite.ssrLoadModule('/app/pride-ecotech/site.tsx');
+  const html = renderToStaticMarkup(React.createElement(PrideSite));
+  assert.match(html, /PRIDE/);
+  assert.match(html, /ECOTECH/);
+  assert.match(html, /solar-canvas/);
+  assert.doesNotMatch(html, /<img\b|maps\.google|pexels|unsplash/);
+  assert.match(html, /name="phone"/);
+  assert.match(html, /City \/ site location/);
+  assert.match(html, /AI-assisted/);
+  assert.match(html, /pride-ecotech\/privacy/);
+  assert.match(html, /solar-static-chapters/);
+});

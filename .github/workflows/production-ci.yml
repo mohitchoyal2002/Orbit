@@ -1,0 +1,63 @@
+name: OrbitFlow production validation
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: orbitflow-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+          cache: npm
+      - name: Install locked dependencies
+        run: npm run install:ci
+      - name: Validate append-only migrations
+        env:
+          BASE_SHA: ${{ github.event.before || github.event.pull_request.base.sha }}
+        run: python3 scripts/validate-migrations.py
+      - name: Typecheck
+        run: npx tsc --noEmit
+      - name: Production build and all regression tests
+        run: npm test
+      - name: Install calling gateway dependencies
+        run: npm ci --prefix voice-gateway
+      - name: Validate calling gateway
+        run: npm --prefix voice-gateway test
+      - name: Package validated Sites release
+        if: github.ref == 'refs/heads/main'
+        run: |
+          test -f dist/server/index.js
+          test -f .openai/hosting.json
+          tar -cf orbitflow-release.tar .openai/hosting.json dist drizzle
+      - name: Save validated production release
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: orbitflow-release-${{ github.sha }}
+          path: orbitflow-release.tar
+          retention-days: 14
+          if-no-files-found: error
+      - name: Release status
+        if: github.ref == 'refs/heads/main'
+        run: |
+          echo "### Production release validated" >> "$GITHUB_STEP_SUMMARY"
+          echo "Commit: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          echo "Tests and migration validation passed. A release artifact is ready for the authenticated ChatGPT Sites publication workflow. This CI job does not publish to Sites." >> "$GITHUB_STEP_SUMMARY"

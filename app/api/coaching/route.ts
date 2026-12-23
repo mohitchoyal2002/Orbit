@@ -43,7 +43,7 @@ const actionSchema=z.discriminatedUnion("action",[
 export const POST=(request:Request)=>endpoint(async()=>{
   await identity();const data=await body(request,actionSchema,96000),db=database(),now=Date.now();
   if(data.action==="createDemo"){await ownerAccess();return reply({clientId:await createDemo()});}
-  const {user}=await clientAccess(data.client);
+  const {user}=await clientAccess(data.client,"operate");
   if(data.action==="enableWorkspace"){
     await ownerAccess();await db.prepare("INSERT INTO coaching_settings (client_id,is_demo,created_at) VALUES (?,0,?) ON CONFLICT(client_id) DO NOTHING").bind(data.client,now).run();return reply({ok:true});
   }

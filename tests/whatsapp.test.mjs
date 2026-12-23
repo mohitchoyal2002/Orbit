@@ -80,7 +80,7 @@ function reset() {
 function workspace(email = 'client@example.test', user = 'member', enabled = 1) {
   const id = crypto.randomUUID(), now = Date.now();
   sqlite.prepare('INSERT INTO clients(id,name,intake_key_hash,active,whatsapp_enabled,created_at) VALUES(?,?,?,1,?,?)').run(id, 'Purple', 'x', enabled, now);
-  sqlite.prepare('INSERT INTO memberships(id,client_id,email,user_id,active,created_at) VALUES(?,?,?,?,1,?)').run(crypto.randomUUID(), id, email, user, now);
+  sqlite.prepare('INSERT INTO memberships(id,client_id,email,user_id,active,role,created_at) VALUES(?,?,?,?,1,?,?)').run(crypto.randomUUID(), id, email, user, "admin", now);
   return id;
 }
 function lead(client, phone, more = {}) {
@@ -138,6 +138,15 @@ test('WhatsApp workspace: connection, chats, templates and campaigns', async t =
     assert.equal((await post({ action: 'refresh', client: off })).status, 403);
   });
 
+  await t.test('viewers cannot send messages and operators cannot connect accounts', async () => {
+    reset(); auth(); const client = workspace();
+    sqlite.prepare("UPDATE memberships SET role='viewer' WHERE client_id=?").run(client);
+    assert.equal((await get('?client='+client)).status, 200);
+    assert.equal((await post({action:'continue',client})).status, 403);
+    sqlite.prepare("UPDATE memberships SET role='operator' WHERE client_id=?").run(client);
+    assert.equal((await post({action:'connect',client,code:'good-code-0000',wabaId:'444001',phoneId:'555001'})).status, 403);
+    assert.equal(meta.calls.length, 0);
+  });
   await t.test('connecting stores an encrypted token and never returns it', async () => {
     reset();
     const client = workspace();

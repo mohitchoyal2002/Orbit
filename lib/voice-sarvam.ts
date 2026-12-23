@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { runtimeConfig } from "@/db/connection";
+import { PRIDE_CLIENT } from "./pride";
 import { openingLine, voiceVariables, type VoiceSettings } from "./voice-shared";
 
 const identifier=z.string().regex(/^[A-Za-z0-9_-]{1,160}$/);
@@ -11,7 +12,7 @@ const connectorSchema=z.object({
 export type VoiceConnector=z.output<typeof connectorSchema>;
 export function voiceConnector(client:string):VoiceConnector|null {
   try {
-    const env=runtimeConfig(),{useOrbitKey,...config}=JSON.parse(env.ORBIT_VOICE_CONNECTORS_JSON||"{}")[client];
+    const env=runtimeConfig(),{useOrbitKey,...config}=(JSON.parse(env.ORBIT_VOICE_CONNECTORS_JSON||"{}")[client] || (client===PRIDE_CLIENT?JSON.parse(env.ORBIT_PRIDE_VOICE_CONNECTOR_JSON||"null"):null));
     if(useOrbitKey!==undefined&&useOrbitKey!==true)return null;
     if(useOrbitKey){if(config.apiKey)return null;config.apiKey=env.ORBIT_SARVAM_VOICE_KEY;}
     const connector=connectorSchema.parse(config);
@@ -54,13 +55,13 @@ export async function checkSarvamConnection(c:VoiceConnector,transport:typeof fe
   if(!data.success)throw new CallProviderError("provider_response_invalid",true);
   return {ok:true};
 }
-export async function placeSarvamCall(c:VoiceConnector,settings:VoiceSettings,lead:{name:string;brief:string;phone:string},businessName:string,webhookUrl:string,attemptId:string,transport:typeof fetch=fetch) {
+export async function placeSarvamCall(c:VoiceConnector,settings:VoiceSettings,lead:{name:string;brief:string;phone:string;campaign?:boolean},businessName:string,webhookUrl:string,attemptId:string,transport:typeof fetch=fetch) {
   const variables=voiceVariables(settings,lead,businessName);
   const url=`https://apps.sarvam.ai/api/outbounds/v1/orgs/${encodeURIComponent(c.orgId)}/workspaces/${encodeURIComponent(c.workspaceId)}/outbounds`;
   let response:Response;
   try {
     response=await transport(url,{method:"POST",headers:{"X-API-Key":c.apiKey,"Content-Type":"application/json",Accept:"application/json"},redirect:"manual",signal:AbortSignal.timeout(12000),body:JSON.stringify({
-      app_config:{app_id:c.appId,app_version:c.appVersion,app_type:"agent",connection_config:{connection_id:c.connectionId,agent_phone_number:c.agentPhoneNumber},agent_variables:variables,app_overrides:{initial_bot_message:openingLine(variables.business_name,settings.language),initial_language_name:settings.language}},
+      app_config:{app_id:c.appId,app_version:c.appVersion,app_type:"agent",connection_config:{connection_id:c.connectionId,agent_phone_number:c.agentPhoneNumber},agent_variables:variables,app_overrides:{initial_bot_message:openingLine(variables.business_name,settings.language,lead.campaign),initial_language_name:settings.language}},
       user_config:{user_phone_number:lead.phone},webhook_config:{url:webhookUrl,metadata:{orbit_attempt_id:attemptId}},
     })});
   }catch(error){throw transportFailure(error);}

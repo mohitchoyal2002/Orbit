@@ -3,6 +3,11 @@ import { database } from "@/db/connection";
 import { isStudioOwnerEmail } from "@/lib/admin";
 import { requestOriginAllowed, readBoundedJson } from "@/lib/enquiries";
 import type { z } from "zod";
+import { headers } from "next/headers";
+import { SITE_HOST_HEADER } from "./site-domains";
+
+export const workspaceRoles = ["admin", "operator", "viewer"] as const;
+export type WorkspaceRole = typeof workspaceRoles[number] | "owner";
 
 export class HttpError extends Error { constructor(public status: number, message: string) { super(message); } }
 export const reply = (body: unknown, status = 200) => Response.json(body, {status, headers:{"Cache-Control":"private, no-store","X-Robots-Tag":"noindex, nofollow"}});
@@ -16,7 +21,9 @@ export async function endpoint(fn: () => Promise<Response>) {
 export async function identity() {
   const user = await getUser();
   if (!user?.id || !user.email) throw new HttpError(401,"Sign in to OrbitFlow to continue.");
-  return {...user,id:user.id,email:user.email.toLowerCase(),owner:isStudioOwnerEmail(user.email)};
+  const owner=isStudioOwnerEmail(user.email);
+  if((await headers()).get(SITE_HOST_HEADER)==="admin.orbitflow.work"&&!owner)throw new HttpError(403,"Administration is private. Open app.orbitflow.work for your client workspace.");
+  return {...user,id:user.id,email:user.email.toLowerCase(),owner};
 }
 export async function ownerAccess() {
   const user = await identity();
@@ -45,17 +52,19 @@ export async function listActiveWorkspaces(user: { id: string | null; email: str
   return (await query.all<ActiveWorkspace>()).results;
 }
 
-export async function clientAccess(clientId: string) {
+export async function clientAccess(clientId: string, permission: "read" | "operate" | "admin" = "read") {
   const user = await identity();
   if (!/^[0-9a-f-]{36}$/.test(clientId)) throw new HttpError(400,"Select a workspace.");
   const client = await database().prepare("SELECT id, name, active FROM clients WHERE id = ?").bind(clientId).first<{id:string;name:string;active:number}>();
   if (!client || !client.active) throw new HttpError(404,"Workspace unavailable.");
-  if (user.owner) return {user,client};
+  if (user.owner) return {user,client,role:"owner" as WorkspaceRole};
   // The email invitation can be claimed once. Later access requires the same stable Site user ID.
   await database().prepare("UPDATE memberships SET user_id = ? WHERE client_id = ? AND email = ? AND user_id IS NULL AND active = 1").bind(user.id,clientId,user.email).run();
-  const member = await database().prepare("SELECT id FROM memberships WHERE client_id = ? AND user_id = ? AND active = 1").bind(clientId,user.id).first();
+  const member = await database().prepare("SELECT id,role FROM memberships WHERE client_id = ? AND user_id = ? AND active = 1").bind(clientId,user.id).first<{id:string;role:WorkspaceRole}>();
   if (!member) throw new HttpError(403,"You do not have access to this workspace.");
-  return {user,client};
+  if(permission==="admin"&&member.role!=="admin")throw new HttpError(403,"A workspace admin must perform this action.");
+  if(permission==="operate"&&!["admin","operator"].includes(member.role))throw new HttpError(403,"This role has read-only access.");
+  return {user,client,role:member.role};
 }
 export async function body<T extends z.ZodTypeAny>(request: Request, schema: T, limit=16000): Promise<z.output<T>> {
   if (!requestOriginAllowed(request)) throw new HttpError(403,"Please use the OrbitFlow workspace.");

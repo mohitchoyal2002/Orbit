@@ -28,8 +28,8 @@ export function domainRedirect(request: Request): Response | null {
   if (request.method !== "GET" && request.method !== "HEAD") return null;
   const url = new URL(request.url);
   const surface = surfaceForHostname(url.hostname);
-  const marketingPage = ["/", "/privacy", "/robots.txt", "/sitemap.xml"].includes(url.pathname);
-  if ((url.hostname === "orbitflow.work" && marketingPage) || (surface !== "marketing" && url.pathname === "/privacy")) {
+  const marketingPage = ["/", "/privacy", "/robots.txt", "/sitemap.xml"].includes(url.pathname) || url.pathname.startsWith("/pride-ecotech");
+  if ((url.hostname === "orbitflow.work" && marketingPage) || (surface !== "marketing" && (url.pathname === "/privacy" || url.pathname.startsWith("/pride-ecotech")))) {
     url.protocol = "https:";
     url.host = "www.orbitflow.work";
   } else if ((surface === "admin" && url.pathname === "/studio") || (surface === "client" && url.pathname === "/portal")) {

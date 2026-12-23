@@ -19,7 +19,7 @@ import { leadStatuses, type Lead } from "@/lib/operations-shared";
 type Client={id:string;name:string;active:number;tracking_enabled:number;whatsapp_enabled:number;calling_enabled:number};
 type Directory={owner:boolean;clients:Client[];error?:string};
 type MutationResult={error?:string;ok?:boolean;intakeKey:string;clientId:string};
-type Data={client:Client;owner:boolean;leads:Lead[];page:number;hasMore:boolean;totals:{total:number;new:number;won:number;overdue:number;responded:number;average_response_minutes:number|null};members:{id:string;email:string;active:number;claimed:number}[];connections:{whatsapp:boolean}};
+type Data={client:Client;owner:boolean;role:string;leads:Lead[];page:number;hasMore:boolean;totals:{total:number;new:number;won:number;overdue:number;responded:number;average_response_minutes:number|null};members:{id:string;email:string;active:number;claimed:number}[];connections:{whatsapp:boolean}};
 const dt=(n:number|null)=>n?new Date(n).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}):"Not recorded";
 const minutes=(n:number|null)=>n===null?"—":n<60?`${Math.round(n)} min`:`${(n/60).toFixed(1)} hr`;
 function Field({label,children}:{label:string;children:ReactNode}){return <label className="op-field"><span>{label}</span>{children}</label>}
@@ -66,7 +66,7 @@ export default function Portal({navigation,initialClient=""}:{navigation:SiteNav
  },[selected,page,initialClient]);
  useEffect(()=>{void load();return()=>{sequence.current++;}},[load]);
  async function act(payload:Record<string,unknown>,success="Saved."){
-  if(busy)return null;setBusy(true);setError("");setNotice("");
+  if(busy||(!owner&&data?.role==="viewer"))return null;setBusy(true);setError("");setNotice("");
   try{const res=await fetch("/api/operations",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...(selected?{client:selected}:{}),...payload}),signal:AbortSignal.timeout(70000)});const json=await res.json() as MutationResult;if(!res.ok)throw new Error(json.error||"Unable to save.");setNotice(success);await load();return json;}
   catch(e){setError(e instanceof Error?e.message:"Unable to save. Please try again.");return null;}
   finally{setBusy(false);}

@@ -61,36 +61,43 @@
     {
       "idx": 8,
       "version": "6",
-      "when": 1798043606555,
-      "tag": "0008_workspace_dashboard",
+      "when": 1790835760765,
+      "tag": "0008_flippant_mindworm",
       "breakpoints": true
     },
     {
       "idx": 9,
       "version": "6",
-      "when": 1798044928586,
-      "tag": "0009_support_and_workspace_recovery",
+      "when": 1798043606555,
+      "tag": "0009_workspace_dashboard",
       "breakpoints": true
     },
     {
       "idx": 10,
       "version": "6",
-      "when": 1798052339801,
-      "tag": "0010_workspace_whatsapp",
+      "when": 1798044928586,
+      "tag": "0010_support_and_workspace_recovery",
       "breakpoints": true
     },
     {
       "idx": 11,
       "version": "6",
-      "when": 1798053397353,
-      "tag": "0011_whatsapp_integration",
+      "when": 1798052339801,
+      "tag": "0011_workspace_whatsapp",
       "breakpoints": true
     },
     {
       "idx": 12,
       "version": "6",
+      "when": 1798053397353,
+      "tag": "0012_whatsapp_integration",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
       "when": 1798055778586,
-      "tag": "0012_whatsapp_offer_limit",
+      "tag": "0013_whatsapp_offer_limit",
       "breakpoints": true
     }
   ]

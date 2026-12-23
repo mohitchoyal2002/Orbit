@@ -51,6 +51,7 @@ export const supportRequests = sqliteTable("support_requests", {
 export const memberships = sqliteTable("memberships", {
   id: text("id").primaryKey(), clientId: text("client_id").notNull().references(() => clients.id),
   email: text("email").notNull(), userId: text("user_id"),
+  role: text("role").notNull().default("operator"),
   active: integer("active").notNull().default(1), createdAt: integer("created_at").notNull(),
 }, t => [uniqueIndex("idx_memberships_email").on(t.clientId, t.email), index("idx_memberships_user").on(t.userId, t.active)]);
 export const leads = sqliteTable("leads", {
@@ -239,6 +240,7 @@ export const voiceSettings = sqliteTable("voice_settings", {
 });
 export const voiceCalls = sqliteTable("voice_calls", {
   id:text("id").primaryKey(),clientId:text("client_id").notNull().references(()=>clients.id),
+  campaignId:text("campaign_id"),
   leadId:text("lead_id").notNull().references(()=>leads.id),phone:text("phone").notNull(),
   status:text("status").notNull().default("queued"),attempts:integer("attempts").notNull().default(0),
   nextAt:integer("next_at").notNull(),expiresAt:integer("expires_at").notNull(),
@@ -258,3 +260,22 @@ export const voiceSuppression = sqliteTable("voice_suppression", {
   id:text("id").primaryKey(),clientId:text("client_id").notNull().references(()=>clients.id),phone:text("phone").notNull(),
   reason:text("reason").notNull(),createdAt:integer("created_at").notNull(),
 },t=>[uniqueIndex("idx_voice_suppression_contact").on(t.clientId,t.phone)]);
+
+export const voiceCampaigns = sqliteTable("voice_campaigns", {
+  id:text("id").primaryKey(),clientId:text("client_id").notNull().references(()=>clients.id),
+  name:text("name").notNull(),status:text("status").notNull().default("draft"),
+  contentHash:text("content_hash").notNull(),createdBy:text("created_by").notNull(),
+  createdAt:integer("created_at").notNull(),updatedAt:integer("updated_at").notNull(),
+},t=>[index("idx_voice_campaigns_client").on(t.clientId,t.createdAt)]);
+export const voiceCampaignContacts = sqliteTable("voice_campaign_contacts", {
+  id:text("id").primaryKey(),campaignId:text("campaign_id").notNull().references(()=>voiceCampaigns.id),
+  clientId:text("client_id").notNull().references(()=>clients.id),leadId:text("lead_id").notNull(),
+  callId:text("call_id"),contactType:text("contact_type").notNull(),company:text("company").notNull().default(""),
+  city:text("city").notNull().default(""),status:text("status").notNull(),reason:text("reason"),
+},t=>[uniqueIndex("idx_voice_campaign_contact").on(t.campaignId,t.leadId)]);
+
+// Aggregated first-party counters contain no visitor/session identifiers or contact data.
+export const anonymousMetrics = sqliteTable("anonymous_metrics", {
+  clientId:text("client_id").notNull().references(()=>clients.id),day:text("day").notNull(),
+  event:text("event").notNull(),count:integer("count").notNull().default(0),
+},t=>[uniqueIndex("idx_anonymous_metrics_day").on(t.clientId,t.day,t.event)]);

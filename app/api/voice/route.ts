@@ -28,7 +28,7 @@ export const GET=(request:Request)=>endpoint(async()=>{
   const heartbeat=await db.prepare("SELECT expires_at FROM rate_limits WHERE key='voice-runner-heartbeat'").first<{expires_at:number}>();
   const runnerReady=!!runtimeConfig().ORBIT_RUNNER_TOKEN&&!!heartbeat&&heartbeat.expires_at>Date.now();
   const issues=[...(demo?["Demo workspace: real calls are disabled."]:[]),...(!connector?["Admin must configure a voice provider and calling number."]:[]),...(!cfg.business_context||!cfg.role_context?["Save the business context and call purpose."]:[])];
-  return reply({owner:access.user.owner,client:access.client,settings:cfg,demo,connectionReady:!!connector,voiceProvider:connector?.provider,runnerReady,voicePreviewReady:!!runtimeConfig().ORBIT_SARVAM_KEY,issues,template:access.user.owner?SARVAM_AGENT_TEMPLATE:undefined,callingBusinessName:callingBusinessName(cfg,access.client.name),opening:openingLine(callingBusinessName(cfg,access.client.name),cfg.language),calls:rows.results.slice(0,25),hasMore:rows.results.length>25,page,totals,detail:detail?{...detail,answers:JSON.parse(String(detail.answers||"{}")),attempts:attempts?.results.map(a=>({...a,transcript:a.transcript?JSON.parse(String(a.transcript)):null}))}:null});
+  return reply({owner:access.user.owner,role:access.role,client:access.client,settings:cfg,demo,connectionReady:!!connector,voiceProvider:connector?.provider,runnerReady,voicePreviewReady:!!runtimeConfig().ORBIT_SARVAM_KEY,issues,template:access.user.owner?SARVAM_AGENT_TEMPLATE:undefined,callingBusinessName:callingBusinessName(cfg,access.client.name),opening:openingLine(callingBusinessName(cfg,access.client.name),cfg.language),calls:rows.results.slice(0,25),hasMore:rows.results.length>25,page,totals,detail:detail?{...detail,answers:JSON.parse(String(detail.answers||"{}")),attempts:attempts?.results.map(a=>({...a,transcript:a.transcript?JSON.parse(String(a.transcript)):null}))}:null});
 });
 const client=z.string().uuid(),revision=z.number().int().nonnegative();
 const schema=z.discriminatedUnion("action",[
@@ -43,7 +43,7 @@ const schema=z.discriminatedUnion("action",[
   z.object({action:z.literal("checkConnection"),client}).strict(),
 ]);
 export const POST=(request:Request)=>endpoint(async()=>{
-  const data=await body(request,schema,20000),{user,client}=await clientAccess(data.client),db=database(),now=Date.now();
+  const data=await body(request,schema,20000),{user,client}=await clientAccess(data.client,data.action==="context"||data.action==="activate"?"admin":"operate"),db=database(),now=Date.now();
   if((data.action==="admin"||data.action==="process"||data.action==="runnerSecret"||data.action==="checkConnection")&&!user.owner)throw new HttpError(403,"Only the studio owner can manage call access and limits.");
   if(data.action==="checkConnection") {
     const settings=await getVoiceSettings(data.client);

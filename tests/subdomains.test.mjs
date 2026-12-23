@@ -81,7 +81,8 @@ test('the admin root renders the owner dashboard and rejects a client identity',
   privateResponse(response);
   for (const path of ['/', '/portal']) {
     const forbidden = await request('admin.orbitflow.work', path, client);
-    assert.match(await forbidden.text(), /available only to the studio owner/);
+    assert.equal(forbidden.status,307);
+    assert.equal(forbidden.headers.get("location"),"https://app.orbitflow.work/");
     privateResponse(forbidden);
   }
 });
@@ -92,7 +93,10 @@ test('the app root renders the client dashboard without a marketing hero', async
   const html = await response.text();
   assert.match(html, /<strong>Client portal<\/strong>/);
   assert.match(html, /<span>Enquiry inbox<\/span>/);
-  assert.doesNotMatch(html, /class="admin-layout"|>Admissions<|>Operations</);
+  assert.doesNotMatch(html, /class="admin-layout"/);
+  // Retain access to the legacy operational tools on the merged production site.
+  assert.match(html, /href="\/portal\/advanced"/);
+  assert.match(html, /href="\/coaching"/);
   assert.match(html, /href="\/logout"/);
   assert.doesNotMatch(html, /id="hero-title"/);
   privateResponse(response);
@@ -247,7 +251,8 @@ test('signed-out pages stay accessible and private routes cannot be selected by 
   assert.match(await signedOut.text(), /signed out/);
   privateResponse(signedOut);
   const spoof = await request('admin.orbitflow.work', '/', { ...client, 'x-orbit-site-host': 'www.orbitflow.work', 'x-forwarded-host': 'www.orbitflow.work' });
-  assert.match(await spoof.text(), /available only to the studio owner/);
+  assert.equal(spoof.status,307);
+  assert.equal(spoof.headers.get("location"),"https://app.orbitflow.work/");
   const marketing = await request('www.orbitflow.work', '/', { 'x-orbit-site-host': 'admin.orbitflow.work' });
   assert.match(await marketing.text(), /id="hero-title"/);
 });
