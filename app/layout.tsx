@@ -1,9 +1,10 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import "./refinement.css";
 import "./experience.css";
 import "./glass.css";
 import "./motion.css";
+import "./workspace.css";
 import { ExperienceProvider } from "@/components/experience-provider";
 
 export const metadata: Metadata = {
@@ -17,6 +18,8 @@ export const metadata: Metadata = {
     shortcut: "/favicon.svg",
   },
 };
+
+export const viewport: Viewport = { themeColor: "#0c1421" };
 
 export default function RootLayout({
   children,

@@ -125,7 +125,7 @@ export async function receiveMessage(client:string,lead:string,providerId:string
   if(isStop(text))await optOut(client,s.id);
   return id;
 }
-const isStop=(s:string)=>/^(stop|unsubscribe|opt\s*out|band|band karo|बंद|बन्द|बंद करो|रोकें)[.!\s]*$/i.test(s.trim())||/please\s+(stop|unsubscribe)|stop\s+(sending|messaging)|no more messages|don.t message|message.*mat bhej|मत.*भेज/.test(s.toLowerCase());
+export const isStop=(s:string)=>/^(stop|unsubscribe|opt\s*out|band|band karo|बंद|बन्द|बंद करो|रोकें)[.!\s]*$/i.test(s.trim())||/please\s+(stop|unsubscribe)|stop\s+(sending|messaging)|no more messages|don.t message|message.*mat bhej|मत.*भेज/.test(s.toLowerCase());
 export async function respond(client:string,lead:string,text:string,eventId:string,allowModel=true):Promise<string|null>{
   let s=await student(client,lead);const db=database(),t=text.toLowerCase().trim();
   if(isStop(t)){await optOut(client,lead);return null;}

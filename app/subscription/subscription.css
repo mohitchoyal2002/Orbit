@@ -1,0 +1,27 @@
+.sub-preview { max-width: 1000px; margin: 0 0 20px; padding: 10px 14px; border: 1px dashed #42536b; border-radius: 10px; color: var(--ws-muted); font-size: .875rem; }
+.sub-plans { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px; max-width: 1000px; }
+/* Both plans share rows, so prices and buttons line up when the text wraps. */
+.sub-plan { display: grid; grid-row: span 5; grid-template-rows: subgrid; row-gap: 0; align-content: start; padding: 24px 24px 8px; }
+.sub-plan-open { border-color: #7d4a34; }
+.sub-name { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; }
+.orbit-ui .op-page .sub-plan h2 { margin: 0; font-size: 1.25rem; line-height: 1.4; word-spacing: .05em; }
+.sub-text { margin: 4px 0 0; color: var(--ws-muted); line-height: 1.5; text-wrap: pretty; }
+.sub-price { margin: 18px 0 20px; color: var(--ws-muted); }
+.sub-price strong { color: var(--ws-ink); font-size: 2.25rem; font-weight: 600; line-height: 1.2; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.sub-action { display: grid; align-content: start; min-height: 48px; }
+.orbit-ui .sub-action .button { width: 100%; min-height: 48px; }
+.orbit-ui .sub-action .button:disabled { border-style: dashed; color: var(--ws-muted); opacity: 1; cursor: default; }
+.sub-renews { margin: 0; line-height: 48px; color: var(--ws-ink); font-weight: 600; }
+.sub-plan ul { list-style: none; margin: 20px 0 0; padding: 0; border-top: 1px solid var(--ws-line); }
+.sub-plan li { display: flex; gap: 14px; padding: 16px 0; }
+.sub-plan li + li { border-top: 1px solid var(--ws-line); }
+.sub-plan li svg { flex: none; margin-top: 2px; color: var(--ws-muted); }
+.sub-plan-open li svg { color: var(--ws-accent); }
+.orbit-ui .op-page .sub-plan h3 { margin: 0 0 2px; font-size: 1rem; line-height: 1.5; }
+.sub-plan li p { margin: 0; color: var(--ws-muted); font-size: .9375rem; line-height: 1.55; text-wrap: pretty; }
+.sub-note { margin: 0; color: var(--ws-warn); font-size: .875rem; line-height: 1.5; text-wrap: pretty; }
+.sub-note:not(:empty) { margin-top: 12px; }
+@media(max-width:760px) {
+  .sub-plans { grid-template-columns: minmax(0,1fr); gap: 16px; }
+  .sub-plan { padding: 20px 18px 4px; }
+}

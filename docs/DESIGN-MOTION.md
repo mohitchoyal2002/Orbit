@@ -18,6 +18,19 @@ The marketing page includes a **lead-flow story immediately after the hero**, im
 
 The stage pins only when a desktop viewport is at least 960px wide and the measured panel fits within its height. A `ResizeObserver` rechecks this after font/layout changes. Mobile, short and enlarged-text layouts use normal scrolling and show every workflow step. Without JavaScript, with reduced motion, or with motion paused, the poster and the complete readable example remain. Video sources are absent from server-rendered markup and attached only when motion and visibility permit them.
 
+## Motion rules
+
+`app/motion.css` holds the shared rules for the marketing site, the client portal and the admin dashboard. They follow the animation and Apple-design guidance in [emilkowalski/skills](https://github.com/emilkowalski/skills).
+
+- **Tokens:** use `--ease-out` for entering and leaving, `--ease-in-out` for movement on screen and `--ease-drawer` for sheets. Nothing overshoots.
+- **Press:** controls scale to 0.97 on `:active`. Hover styles sit inside `@media(hover:hover) and (pointer:fine)`.
+- **Daily screens stay still:** tabs, navigation, tables, totals and charts in the workspaces do not animate in.
+- **Dialogs:** opening is a CSS transition with `@starting-style`; closing is a keyframe with only a `to`, so it starts from the current position. At 640px and below, dialogs are bottom sheets. Use `components/workspace-dialog.tsx` when a dialog opens from state: it keeps the content during the exit and returns focus.
+- **Confirmations:** `components/notice-toast.tsx` shows them above the page in the admin dashboard and the enquiry inbox. Errors stay inline.
+- **Subscription prompt:** `components/subscribe-prompt.tsx` opens at most once a day per browser, never over another dialog or while someone is typing.
+- **Marketing:** the hero entrance is pure CSS. `components/motion-orchestrator.tsx` reveals `[data-reveal]` elements once, only if they start below the screen.
+- **Reduced motion:** movement is removed and short colour and opacity changes remain.
+
 ## Reference adaptation
 
 Visual reference: the user-supplied [Jerry Rogers Instagram reel](https://www.instagram.com/reel/DdC0z_ZRODy/?stkn=NXUyZjB4Z2trcXI0), showing an EVEREST website on a physical laptop. Visual checkpoints were inspected near 2, 8, 13 and 19 seconds. Its full-screen mountain journey and fixed chapter panels are the design reference; the creator's caption, account claims and promotion are not OrbitFlow content. No source footage, mountain artwork, logo or caption was copied into the site.

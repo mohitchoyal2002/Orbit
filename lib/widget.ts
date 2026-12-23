@@ -3,7 +3,7 @@ import { database, runtimeConfig } from "@/db/connection";
 import { hashValue, readBoundedJson } from "@/lib/enquiries";
 import { HttpError } from "@/lib/operations-access";
 import { phoneInput } from "@/lib/coaching";
-import { ANALYTICS_NOTICE, CONTACT_NOTICE, WHATSAPP_NOTICE, WIDGET_CONSENT_VERSION, widgetCourseIds, type WidgetSite, type WidgetCourse } from "./widget-shared";
+import { ANALYTICS_NOTICE, CONTACT_NOTICE, WHATSAPP_NOTICE, WHATSAPP_NOTICE_VERSION, WHATSAPP_UPDATES_NOTICE, WIDGET_CONSENT_VERSION, widgetCourseIds, type WidgetSite, type WidgetCourse } from "./widget-shared";
 import { CALL_NOTICE } from "./voice-shared";
 import { getVoiceSettings,queueVoiceCall } from "./voice";
 
@@ -34,14 +34,14 @@ const eventSchema=z.object({id:uuid,type:z.enum(Object.keys(properties) as [keyo
 const attributionSchema=z.object({source:z.string().max(120).optional(),medium:z.string().max(120).optional(),campaign:z.string().max(120).optional(),referrer:z.string().max(253).optional()}).strict();
 const consentSchema=z.object({action:z.literal("consent"),version:z.literal(WIDGET_CONSENT_VERSION),analytics:z.literal(true),visitorKey:uuid,sessionId:uuid,attribution:attributionSchema,device:z.enum(["mobile","tablet","desktop"])}).strict();
 const eventsSchema=z.object({action:z.literal("events"),token:z.string().max(1800),events:z.array(eventSchema).min(1).max(20)}).strict();
-const leadSchema=z.object({action:z.literal("lead"),requestId:uuid,name:z.string().trim().min(2).max(100),phone:phoneInput,email:z.union([z.string().trim().email().max(254),z.literal("")]).default(""),course:z.enum(widgetCourseIds),contactConsent:z.literal(true),whatsappConsent:z.boolean(),callConsent:z.boolean().default(false),version:z.literal(WIDGET_CONSENT_VERSION),token:z.string().max(1800).optional(),startedAt:z.number().int().positive(),website:z.string().max(200).default("")}).strict();
+const leadSchema=z.object({action:z.literal("lead"),requestId:uuid,name:z.string().trim().min(2).max(100),phone:phoneInput,email:z.union([z.string().trim().email().max(254),z.literal("")]).default(""),course:z.enum(widgetCourseIds),contactConsent:z.literal(true),whatsappConsent:z.boolean(),whatsappVersion:z.number().int().optional(),callConsent:z.boolean().default(false),version:z.literal(WIDGET_CONSENT_VERSION),token:z.string().max(1800).optional(),startedAt:z.number().int().positive(),website:z.string().max(200).default("")}).strict();
 const revokeSchema=z.object({action:z.literal("revoke"),visitorKey:uuid}).strict();
 const publicSchema=z.discriminatedUnion("action",[consentSchema,eventsSchema,leadSchema,revokeSchema]);
 type Claims={site:string;origin:string;visitor:string;session:string;expires:number};
 
 export async function siteById(id:string,active=true):Promise<WidgetSite> {
   if(!uuid.safeParse(id).success)throw new HttpError(404,"Widget unavailable.");
-  const row=await database().prepare("SELECT w.* FROM widget_sites w JOIN clients c ON c.id=w.client_id WHERE w.id=? AND c.active=1").bind(id).first<WidgetSite>();
+  const row=await database().prepare("SELECT w.*,c.tracking_enabled FROM widget_sites w JOIN clients c ON c.id=w.client_id WHERE w.id=? AND c.active=1").bind(id).first<WidgetSite>();
   if(!row||active&&!row.enabled)throw new HttpError(404,"Widget unavailable.");
   return row;
 }
@@ -112,12 +112,15 @@ export async function handleWidget(request:Request,id:string) {
     if(request.method==="GET"){
       if(!site.enabled)throw new HttpError(404,"Widget unavailable.");
       const voice=await getVoiceSettings(site.client_id);
-      return respond({id:site.id,name:site.name,privacyUrl:site.privacy_url,courses:JSON.parse(site.courses),color:site.color,retentionDays:site.retention_days,version:WIDGET_CONSENT_VERSION,analyticsNotice:ANALYTICS_NOTICE,contactNotice:CONTACT_NOTICE,whatsappNotice:WHATSAPP_NOTICE,callingEnabled:!!voice.admin_enabled&&(!!voice.test_mode||!!voice.client_enabled),callingTestMode:!!voice.test_mode,callNotice:CALL_NOTICE});
+      return respond({id:site.id,name:site.name,privacyUrl:site.privacy_url,courses:JSON.parse(site.courses),color:site.color,retentionDays:site.retention_days,version:WIDGET_CONSENT_VERSION,analyticsEnabled:!!site.tracking_enabled,analyticsNotice:ANALYTICS_NOTICE,contactNotice:CONTACT_NOTICE,whatsappNotice:WHATSAPP_NOTICE,whatsappVersion:WHATSAPP_NOTICE_VERSION,callingEnabled:!!voice.admin_enabled&&(!!voice.test_mode||!!voice.client_enabled),callingTestMode:!!voice.test_mode,callNotice:CALL_NOTICE});
     }
     let raw:unknown;try{raw=await readBoundedJson(request,28000);}catch{throw new HttpError(400,"Invalid or oversized request.");}
     const parsed=publicSchema.safeParse(raw);if(!parsed.success)throw new HttpError(400,"Check the form and consent fields.");
     const data=parsed.data,db=database(),now=Date.now();
     if(!site.enabled&&data.action!=="revoke")throw new HttpError(404,"Widget unavailable.");
+    if (!site.tracking_enabled && (data.action==="consent" || data.action==="events")) {
+      throw new HttpError(403,"Website tracking is disabled for this workspace.");
+    }
     await limit(request,site,data.action);
     if(data.action==="revoke"){
       await revokeVisitor(site,await visitorId(site.id,data.visitorKey));return respond({ok:true});
@@ -153,18 +156,21 @@ export async function handleWidget(request:Request,id:string) {
     if(data.website||now-data.startedAt<1200||now-data.startedAt>DAY)throw new HttpError(400,"Please complete the enquiry form and try again.");
     const course=(JSON.parse(site.courses) as WidgetCourse[]).find(c=>c.id===data.course);
     if(!course)throw new HttpError(400,"Choose an available course.");
-    const c=data.token?await verify(data.token,site,origin):null;
+    const c=data.token&&site.tracking_enabled?await verify(data.token,site,origin):null;
     const submissionId=await hashValue(`widget-submission:${site.id}:${data.requestId}`);
     const payloadHash=await hashValue(JSON.stringify([data.name,data.phone,data.email.toLowerCase(),data.course,data.whatsappConsent,...(data.callConsent?[true]:[])]));
     const existing=await db.prepare("SELECT payload_hash,lead_id FROM widget_submissions WHERE id=? AND site_id=?").bind(submissionId,site.id).first<{payload_hash:string;lead_id:string}>();
     if(existing){if(existing.payload_hash!==payloadHash)throw new HttpError(409,"This enquiry was already submitted. Open a new enquiry to change your details.");await queueVoiceCall(site.client_id,existing.lead_id);return respond({ok:true,reference:data.requestId});}
     const lead=await hashValue(`coaching:${site.client_id}:${data.phone}`);
-    const evidence=`${WIDGET_CONSENT_VERSION}; ${origin}; ${WHATSAPP_NOTICE}`;
+    // A page opened before the wording changed showed the earlier notice, so only that one is recorded.
+    const offers=data.whatsappVersion===WHATSAPP_NOTICE_VERSION,notice=offers?WHATSAPP_NOTICE:WHATSAPP_UPDATES_NOTICE;
+    const evidence=`${WIDGET_CONSENT_VERSION}; ${origin}; ${notice}`;
     const statements=[
       db.prepare("INSERT INTO leads (id,client_id,external_ref,payload_hash,name,email,phone,brief,consent_evidence,consent_at,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING").bind(lead,site.client_id,`coaching:${data.phone}`,payloadHash,data.name,data.email.toLowerCase(),data.phone,course.label,data.whatsappConsent?evidence:"",data.whatsappConsent?now:null,now,now),
       db.prepare("INSERT INTO coaching_students (lead_id,client_id,phone,course,centre,source,handoff) VALUES (?,?,?,?,?,?,1) ON CONFLICT(lead_id) DO NOTHING").bind(lead,site.client_id,data.phone,data.course,"Undecided",`Website widget · ${site.name}`),
-      db.prepare("INSERT INTO widget_submissions (id,site_id,lead_id,visitor_id,payload_hash,course,origin,contact_consent_at,whatsapp_consent_at,consent_version,consent_text,created_at) VALUES (?,?,?,CASE WHEN EXISTS(SELECT 1 FROM widget_visitors WHERE id=? AND revoked_at IS NULL) THEN ? ELSE NULL END,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING").bind(submissionId,site.id,lead,c?.visitor||null,c?.visitor||null,payloadHash,data.course,origin,now,data.whatsappConsent?now:null,WIDGET_CONSENT_VERSION,`${CONTACT_NOTICE}${data.whatsappConsent?` ${WHATSAPP_NOTICE}`:""}`,now),
+      db.prepare("INSERT INTO widget_submissions (id,site_id,lead_id,visitor_id,payload_hash,course,origin,contact_consent_at,whatsapp_consent_at,consent_version,consent_text,created_at) VALUES (?,?,?,CASE WHEN EXISTS(SELECT 1 FROM widget_visitors WHERE id=? AND revoked_at IS NULL) THEN ? ELSE NULL END,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING").bind(submissionId,site.id,lead,c?.visitor||null,c?.visitor||null,payloadHash,data.course,origin,now,data.whatsappConsent?now:null,WIDGET_CONSENT_VERSION,`${CONTACT_NOTICE}${data.whatsappConsent?` ${notice}`:""}`,now),
     ];
+    if(data.whatsappConsent)statements.push(db.prepare("UPDATE leads SET consent_at=?,consent_evidence=?,updated_at=? WHERE id=? AND client_id=? AND opted_out_at IS NULL AND (consent_at IS NULL OR (?=1 AND instr(consent_evidence,?)>0))").bind(now,evidence,now,lead,site.client_id,offers?1:0,WHATSAPP_UPDATES_NOTICE));
     if(data.callConsent)statements.push(db.prepare("UPDATE leads SET call_consent_at=COALESCE(call_consent_at,?),call_consent_evidence=CASE WHEN call_consent_at IS NULL THEN ? ELSE call_consent_evidence END WHERE id=? AND client_id=? AND opted_out_at IS NULL").bind(now,`AI-call-v1; ${origin}; form ${data.requestId}; ${CALL_NOTICE}`,lead,site.client_id));
     if(c)statements.push(db.prepare("UPDATE widget_visitors SET lead_id=COALESCE(lead_id,?) WHERE id=? AND site_id=? AND revoked_at IS NULL").bind(lead,c.visitor,site.id));
     await db.batch(statements);

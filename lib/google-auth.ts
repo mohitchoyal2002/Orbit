@@ -1,8 +1,11 @@
+/// <reference types="vite/client" />
 import { database, runtimeConfig } from "@/db/connection";
 import { safeReturnPath } from "./auth-paths";
 
 const SESSION_COOKIE = "__Host-orbitflow_session", FLOW_COOKIE = "__Host-orbitflow_oauth", MAX_SESSION = 7 * 86400000;
 const origins = new Set(["https://admin.orbitflow.work", "https://app.orbitflow.work", "https://www.orbitflow.work", "https://orbit-automation-studio.mohitchoyal2002.chatgpt.site"]);
+const localOrigin = "http://localhost:5173";
+const localOAuthEnabled = import.meta.env?.DEV === true;
 const bytes = (v:string) => new TextEncoder().encode(v);
 const b64 = (v:Uint8Array) => btoa(String.fromCharCode(...v)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
 const decode = (v:string) => Uint8Array.from(atob(v.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0));
@@ -19,7 +22,11 @@ function response(location:string,cookies:string[]=[]) {
   const h=new Headers({Location:location,"Cache-Control":"private, no-store","X-Robots-Tag":"noindex, nofollow","Referrer-Policy":"no-referrer"});
   cookies.forEach(c=>h.append("Set-Cookie",c));return new Response(null,{status:303,headers:h});
 }
-function trustedOrigin(request:Request) {const o=new URL(request.url).origin;if(!origins.has(o))throw Error("Unsupported login origin");return o;}
+function trustedOrigin(request:Request) {
+  const origin=new URL(request.url).origin;
+  if(!origins.has(origin)&&!(localOAuthEnabled&&origin===localOrigin))throw Error("Unsupported login origin");
+  return origin;
+}
 async function rateLimit(request:Request,origin:string) {
   const now=Date.now(),salt=runtimeConfig().ORBIT_RATE_LIMIT_SALT;
   const key=await digest(`google-login:${salt}:${origin}:${request.headers.get("cf-connecting-ip")||"unknown"}:${Math.floor(now/3600000)}`);
@@ -97,7 +104,10 @@ export async function finishGoogle(request:Request,fetcher:typeof fetch=fetch) {
 }
 export async function googleUser(headers:Headers) {
   const raw=readAuthCookie(headers,SESSION_COOKIE);if(!raw||!googleConfigured())return null;
-  const origin="https://"+headers.get("x-orbit-site-host");if(!origins.has(origin))return null;
+  const hostname=headers.get("x-orbit-site-host");
+  const local=localOAuthEnabled&&hostname==="localhost";
+  const origin=local?localOrigin:"https://"+hostname;
+  if(!local&&!origins.has(origin))return null;
   const row=await database().prepare("SELECT user_id,email,full_name FROM google_auth_sessions WHERE id=? AND origin=? AND expires_at>?").bind(await digest(raw),origin,Date.now()).first<{user_id:string;email:string;full_name:string|null}>();
   return row?{id:row.user_id,email:row.email,fullName:row.full_name,displayName:row.full_name||row.email}:null;
 }
@@ -106,5 +116,5 @@ export async function signOutGoogle(request:Request) {
   if(request.headers.get("origin")!==origin)return new Response("Please sign out from your workspace.",{status:403});
   const raw=readAuthCookie(request.headers,SESSION_COOKIE);
   if(raw)await database().prepare("DELETE FROM google_auth_sessions WHERE id=? AND origin=?").bind(await digest(raw),origin).run();
-  return response("/signout-with-chatgpt?return_to=%2Fsigned-out",[cookie(SESSION_COOKIE,"",0),cookie(FLOW_COOKIE,"",0)]);
+  return response(origin===localOrigin?"/signed-out":"/signout-with-chatgpt?return_to=%2Fsigned-out",[cookie(SESSION_COOKIE,"",0),cookie(FLOW_COOKIE,"",0)]);
 }

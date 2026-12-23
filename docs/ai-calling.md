@@ -96,3 +96,5 @@ Dispatch errors distinguish `provider_timeout`, `provider_network_error`, `provi
 The owner-authorized Programmer's Point live-test workspace now honors the same stored pause, test-mode, calling-hour and daily-limit settings as other workspaces. Historical test captures are not promoted by the runner.
 
 The calling table now offers **Call now** for each eligible contact. It adds an attempt to the same call record after confirmation, with fresh explicit AI-call permission, opt-out and suppression checks, an active live workspace, a 30-minute contact cooldown, at most two attempts per contact per day, and the workspace daily cap. The request respects configured IST hours; outside them it queues until opening. Attempts with unknown provider outcomes cannot be redialled until Sarvam history is reconciled. Saving admin access now switches a real workspace out of test capture, but activation remains a separate step. The test-capture toggle is no longer exposed in the admin UI.
+
+Hybrid calling setup is documented in [Hybrid voice calling](hybrid-calling.md).

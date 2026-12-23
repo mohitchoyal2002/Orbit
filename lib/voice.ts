@@ -2,7 +2,8 @@ import { database } from "@/db/connection";
 import { hashValue } from "@/lib/enquiries";
 import { HttpError } from "@/lib/operations-access";
 import { callOutcomes, defaultVoiceSettings, nextCallTime, voiceVariables, type VoiceSettings } from "./voice-shared";
-import { CallProviderError, placeSarvamCall, voiceConnector, type SarvamResult } from "./voice-sarvam";
+import { CallProviderError, placeSarvamCall, type SarvamResult } from "./voice-sarvam";
+import { placeHybridCall, resolveVoiceConnector } from "./voice-hybrid";
 import { DEMO_CLIENT } from "./coaching-shared";
 
 const DAY=86400000;
@@ -34,7 +35,7 @@ export async function queueVoiceCall(client:string,leadId:string,now=Date.now())
   if(!lead||lead.created_at<now-2*DAY||!lead.call_consent_at||lead.call_consent_evidence.length<15||!/^\+[1-9]\d{7,14}$/.test(lead.phone)||lead.opted_out_at||["won","lost"].includes(lead.status))return null;
   if(await isDemoClient(client))return null;
   if(await db.prepare("SELECT id FROM voice_suppression WHERE client_id=? AND phone=?").bind(client,lead.phone).first())return null;
-  const id=await hashValue(`voice:${client}:${lead.phone}`),ready=!!voiceConnector(client);
+  const id=await hashValue(`voice:${client}:${lead.phone}`),ready=!!resolveVoiceConnector(client,cfg.language);
   await db.prepare("INSERT INTO voice_calls (id,client_id,lead_id,phone,status,next_at,expires_at,error_code,created_at,updated_at) SELECT ?,?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM clients WHERE id=? AND active=1) ON CONFLICT(client_id,phone) DO UPDATE SET lead_id=excluded.lead_id,status=excluded.status,next_at=excluded.next_at,expires_at=excluded.expires_at,error_code=excluded.error_code,created_at=excluded.created_at,updated_at=excluded.updated_at WHERE voice_calls.status='test_saved'").bind(id,client,leadId,lead.phone,ready?"queued":"blocked",nextCallTime(now,cfg.start_hour,cfg.end_hour),now+2*DAY,ready?null:"connection_missing",now,now,client).run();
   return id;
 }
@@ -52,7 +53,7 @@ export async function suppressVoiceContact(client:string,phone:string,reason:str
 export async function requestManualVoiceCall(client:string,callId:string,now=Date.now()) {
   const db=database(),cfg=await getVoiceSettings(client);
   if(!cfg.admin_enabled||!cfg.client_enabled||cfg.test_mode||await isDemoClient(client))throw new HttpError(409,"Enable live calling for this workspace first.");
-  if(!voiceConnector(client)||!cfg.business_context||!cfg.role_context)throw new HttpError(409,"Complete the Sarvam connection and business context first.");
+  if(!resolveVoiceConnector(client,cfg.language)||!cfg.business_context||!cfg.role_context)throw new HttpError(409,"Complete the voice provider connection and business context first.");
   const call=await db.prepare("SELECT v.*,l.call_consent_at,l.call_consent_evidence,l.opted_out_at,l.status AS lead_status,l.phone AS lead_phone,c.active AS client_active FROM voice_calls v JOIN leads l ON l.id=v.lead_id AND l.client_id=v.client_id JOIN clients c ON c.id=v.client_id WHERE v.id=? AND v.client_id=?").bind(callId,client).first<Call&Lead&{lead_status:string;lead_phone:string;client_active:number}>();
   if(!call)throw new HttpError(404,"Call unavailable.");
   if(!["completed","no_answer","busy","failed","test_saved","queued"].includes(call.status)||call.status==="queued"&&call.error_code==="manual_requested")throw new HttpError(409,"This contact has an active or unverified attempt. Review the provider history before redialing.");
@@ -91,7 +92,7 @@ export async function processVoiceCalls(client?:string,transport:typeof fetch=fe
   ) WHERE position=1 ORDER BY next_at,id LIMIT 2`).bind(now,...params,dayStart,dayStart+DAY).all<Call>();
   const processed:{id:string;status:string}[]=[];
   for(const call of rows.results) {
-    const cfg=await getVoiceSettings(call.client_id),connector=voiceConnector(call.client_id);
+    const cfg=await getVoiceSettings(call.client_id),connector=resolveVoiceConnector(call.client_id,cfg.language);
     const company=await db.prepare("SELECT name FROM clients WHERE id=? AND active=1").bind(call.client_id).first<{name:string}>();
     const lead=await db.prepare("SELECT * FROM leads WHERE id=? AND client_id=?").bind(call.lead_id,call.client_id).first<Lead>();
     const stop=await db.prepare("SELECT id FROM voice_suppression WHERE client_id=? AND phone=?").bind(call.client_id,call.phone).first();
@@ -126,7 +127,9 @@ export async function processVoiceCalls(client?:string,transport:typeof fetch=fe
     if(!current){await db.batch([db.prepare("UPDATE voice_calls SET status='cancelled',error_code='settings_changed',updated_at=? WHERE id=? AND active_attempt_id=? AND status='dispatching'").bind(now,call.id,attempt),db.prepare("UPDATE voice_attempts SET status='cancelled',finished_at=? WHERE id=?").bind(now,attempt)]);continue;}
     const callback=`https://www.orbitflow.work/api/voice/webhook/${attempt}?token=${encodeURIComponent(token)}`;
     try {
-      const providerId=await placeSarvamCall(connector,cfg,lead!,company!.name,callback,attempt,transport);
+      const providerId=connector.provider==="hybrid"
+        ? await placeHybridCall(connector,cfg,lead!,company!.name,callback,attempt,transport)
+        : await placeSarvamCall(connector,cfg,lead!,company!.name,callback,attempt,transport);
       // A fast completion webhook may arrive before the outbound HTTP response.
       await db.batch([
         db.prepare("UPDATE voice_attempts SET provider_id=?,status=CASE WHEN status='dispatching' THEN 'awaiting_result' ELSE status END WHERE id=? AND (provider_id IS NULL OR provider_id=?)").bind(providerId,attempt,providerId),

@@ -8,18 +8,18 @@ export default function CinematicBackdrop({ motion, scene }: { motion: boolean; 
   const backdrop = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!motion) return;
-    const layer = backdrop.current;
+    const scenes = backdrop.current?.querySelectorAll<HTMLElement>(".ambient-scene");
     let frame = 0;
     const scroll = () => {
       if (frame) return;
       frame = requestAnimationFrame(() => {
-        layer?.style.setProperty("--ambient-drift", `${Math.sin(window.scrollY / 1500) * 24}px`);
+        scenes?.forEach(el => { el.style.transform = `translateY(${Math.sin(window.scrollY / 1500) * 24}px) scale(1.025)`; });
         frame = 0;
       });
     };
     window.addEventListener("scroll", scroll, { passive: true });
     scroll();
-    return () => { window.removeEventListener("scroll", scroll); cancelAnimationFrame(frame); layer?.style.removeProperty("--ambient-drift"); };
+    return () => { window.removeEventListener("scroll", scroll); cancelAnimationFrame(frame); scenes?.forEach(el => el.style.removeProperty("transform")); };
   }, [motion]);
   return <div ref={backdrop} className="cinematic-backdrop" aria-hidden="true">
     <div className="ambient-scene" data-active={scene === "orbit"}><CinematicMedia scene="orbit" active={scene === "orbit"} motion={motion}/></div>

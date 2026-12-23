@@ -25,8 +25,10 @@ Implementation date: 7 September 2026. This change adds the first client-operati
 2. Create a workspace and enter the client's **ChatGPT sign-in email**.
 3. Separately allow that client in the Site's viewer sharing. An application membership alone cannot bypass the Site's audience restrictions.
 4. The invited email claims its membership on its first authorized workspace request. Later requests require the same stable Site user ID. Changing an email does not transfer the claimed membership to a different identity.
-5. Client members can manage their own leads, follow-ups, onboarding, reports and product requests. Only the studio owner can manage memberships, workflow switches, provider runs and case-study drafts.
+5. The client portal opens on the **Enquiry inbox**. The **WhatsApp**, **AI tracking** and **AI calling** tabs appear only when the owner turns them on for that workspace in the admin dashboard. Client members manage their own leads and follow-ups there. Workflows, onboarding, reports, product requests and case studies remain available through `/api/operations` but have no portal screen. Only the studio owner can manage memberships, workflow switches, provider runs and case-study drafts.
 6. Only a client member can approve or revoke a case-study draft. Editing a draft resets its permission. The retained consent event records show the approved content hash and actor.
+
+Client pages accept a workspace ID in `?client=`, but `lib/workspace-page.ts` checks it against the signed-in user on the server. An unknown, archived or foreign ID redirects to the user's own workspace, and a signed-out visitor goes to the login page. The APIs check membership again and answer 403.
 
 Identity headers are trusted only behind Sites dispatch. Never expose the raw Worker directly to untrusted traffic that can set `oai-authenticated-user-*` headers. Protected responses are private/no-store and noindex. All browser mutations enforce origin checks and bounded validated bodies. Every resource operation scopes identifiers to the authorized client.
 
@@ -91,7 +93,7 @@ Lead creation and enabled workflow jobs are committed in one D1 batch. The publi
 
 ## Processing, retries and alerts
 
-Manual: choose **Workflows → Process due runs** as the studio owner. Each invocation processes at most five due jobs. It does not fabricate provider results when a connection is missing.
+Manual: send the `run` action to `/api/operations` as the studio owner; the portal no longer has a button for it. Each invocation processes at most five due jobs. It does not fabricate provider results when a connection is missing.
 
 Scheduled: an authorized server-side scheduler calls `POST /api/runner` with the runner bearer token. Each call processes up to five jobs, creates up to ten missing previous-month report snapshots and removes expired rate-limit buckets. Run periodically and monitor its HTTP status. No scheduler has been created or activated by this implementation. The Site's outer access layer must also authorize the scheduler; the application bearer token does not bypass owner-only Site sharing. Confirm a supported machine-access/deployment path before relying on unattended processing.
 
@@ -104,7 +106,7 @@ Processing behavior:
 - The studio owner can record a provider message ID after independently verifying an ambiguous send was accepted. A not-accepted or unresolved run remains in review; this release does not expose a “send anyway” control.
 - Opt-out is checked again at processing time. Recording opt-out is irreversible in this UI; resuming communication requires a future verified re-consent workflow.
 - After five attempts, runs stop and surface an alert. Missing configuration blocks a run and surfaces an alert. Adding configuration requires the owner to queue a permitted retry.
-- Provider success means **accepted by the API**, not delivered or read. WhatsApp delivery/inbound webhooks, automatic opt-out keyword handling and automatic response attribution are not yet implemented.
+- Provider success means **accepted by the API**, not delivered or read. For these single follow-up templates, delivery and incoming webhooks are not implemented. Numbers connected on `/whatsapp` have them.
 - If an external notification fails, its in-app alert is retained. Email failures do not recursively generate more failure emails.
 
 Monitor the in-app alerts and the runner's health during a pilot. A stopped runner cannot process its own alert. Job request snapshots can contain contact data; agree retention and implement the required client data-deletion/export process before handling production customer data at scale.
@@ -135,3 +137,19 @@ The local suite runs real API handlers against real SQLite migrations and stubbe
 - [Meta Messages API](https://developers.facebook.com/documentation/business-messaging/whatsapp/reference/whatsapp-business-phone-number/message-api)
 - [Meta opt-in requirements](https://developers.facebook.com/documentation/business-messaging/whatsapp/getting-opt-in)
 - [Resend idempotency keys and 24-hour retention](https://resend.com/docs/dashboard/emails/idempotency-keys)
+
+## Subscription (interface only)
+
+- Every client page has a **Subscribe** link to `/subscription`, and a prompt that opens once a day in each browser. Admins who open the portal see both.
+- Billing is not connected. `lib/subscription.ts` reports every workspace as not subscribed, no one is locked out, and the Subscribe button says that nothing was charged.
+- `lib/subscription.ts` holds the two plans: **Basic** (₹2,999: enquiry inbox, follow-ups, AI tracking and WhatsApp marketing) and **AI Premium** (₹5,999: everything in Basic and AI calling). AI Premium has `available: false`, so its button is disabled and says "Coming soon". Prices are monthly (`planPeriod`).
+- The studio owner can check the unfinished states at `/subscription?preview=locked` and `/subscription?preview=active`. Clients cannot.
+- The admin dashboard counts non-demo workspaces as clients. Its totals read `subscriptions` from `/api/admin`, which is absent until billing exists, so it shows zero subscribed and ₹0.
+- To connect billing: return the real state from `currentSubscription`, pass `subscribed` to `WorkspaceNav` on every page, send clients without a subscription to `/subscription`, and enforce the same rule in the workspace APIs.
+
+## WhatsApp
+
+- On `/whatsapp` a client connects their own number, then chats, creates templates and sends campaigns. Setup, rules and limits are in `docs/whatsapp.md`. Connecting stays closed until OrbitFlow has its own Meta app.
+- `clients.whatsapp_enabled` controls it and is off by default. While it is off, the tab is hidden, `/whatsapp` opens the enquiry inbox instead, the API answers 403 to client members and nothing is sent. It does not affect single follow-up templates that the owner queues.
+- The admin dashboard has a **WhatsApp** tab with totals for all workspaces and one row per workspace with its number. The totals count follow-up templates, admissions messages and workspace messages. "Sent" means accepted by WhatsApp, not delivered.
+- Each workspace gets 1,000 WhatsApp offers a month. The same tab shows how many it used and an estimate of what Meta charged, and lets the admin change the limit for one workspace. No payment is taken for extra offers yet.

@@ -81,7 +81,7 @@ async function payloadFor(job:Job):Promise<Payload> {
 async function deliver(job:Job,payload:Payload,transport:typeof fetch) {
   const c=connectors(job.client_id), token=job.action==="crm.sync"?c.hubspotToken:job.action==="whatsapp.template"?c.whatsapp?.token:runtimeConfig().ORBIT_RESEND_KEY;
   let response:Response;
-  try {response=await transport(payload.url,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json",...(job.action.startsWith("email.")?{"Idempotency-Key":job.id}:{})},body:JSON.stringify(payload.body),redirect:"error",signal:AbortSignal.timeout(10000)});}
+  try {response=await transport(payload.url,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json",...(job.action.startsWith("email.")?{"Idempotency-Key":job.id}:{})},body:JSON.stringify(payload.body),redirect:"manual",signal:AbortSignal.timeout(10000)});}
   catch {throw new ProviderFailure("provider_result_unknown",job.action==="whatsapp.template"?"needs_review":"retry");}
   if(!response.ok){
     if(response.status===429)throw new ProviderFailure("provider_rate_limited","retry",retryDelay(job.attempts,response.headers.get("retry-after")));

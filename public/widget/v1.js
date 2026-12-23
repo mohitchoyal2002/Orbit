@@ -64,7 +64,7 @@
     return out;
   }
   async function beginAnalytics() {
-    if (consentBusy || privacySignal || pendingRevoke || !visitorKey) return;
+    if (cfg.analyticsEnabled === false || consentBusy || privacySignal || pendingRevoke || !visitorKey) return;
     consentBusy = true; var epoch = bootEpoch;
     var stored = storeGet(storageKey + ':session', true);
     sessionId = stored && Date.now() - stored.lastSeen < 30 * 60000 ? stored.id : crypto.randomUUID();
@@ -180,7 +180,7 @@
     shadow.getElementById('enquiry').onsubmit=async function(e){
       e.preventDefault();var button=shadow.getElementById('send');if(button.disabled)return;
       var f=new FormData(e.target);button.disabled=true;button.textContent='Saving…';message('error','');
-      var payload={action:'lead',requestId:requestId,name:String(f.get('name')),phone:String(f.get('phone')),email:String(f.get('email')||''),course:String(f.get('course')),contactConsent:f.get('contact')==='on',whatsappConsent:f.get('whatsapp')==='on',callConsent:f.get('aicall')==='on',version:cfg.version,startedAt:startedAt,website:String(f.get('website')||'')};
+      var payload={action:'lead',requestId:requestId,name:String(f.get('name')),phone:String(f.get('phone')),email:String(f.get('email')||''),course:String(f.get('course')),contactConsent:f.get('contact')==='on',whatsappConsent:f.get('whatsapp')==='on',whatsappVersion:cfg.whatsappVersion,callConsent:f.get('aicall')==='on',version:cfg.version,startedAt:startedAt,website:String(f.get('website')||'')};
       if(approved&&token&&Date.now()<tokenExpiry)payload.token=token;
       try {
         try {await post(payload);} catch(err) {if(err.status===401&&payload.token){delete payload.token;await post(payload);}else throw err;}
@@ -198,7 +198,12 @@
       render();installObservers();
       var saved=storeGet(storageKey);pendingRevoke=storeGet(storageKey+':withdraw')||'';
       if(saved&&saved.choice==='allowed'&&saved.key){visitorKey=saved.key;}
-      if(privacySignal){shadow.getElementById('allow').disabled=true;message('privacy-status','Your browser privacy preference is respected. Analytics stay off.');if(visitorKey)await withdraw();}
+      if(cfg.analyticsEnabled===false){
+        shadow.getElementById('allow').disabled=true;
+        message('privacy-status','Activity tracking is disabled for this website.');
+        if(pendingRevoke)await retryRevocation();
+      }
+      else if(privacySignal){shadow.getElementById('allow').disabled=true;message('privacy-status','Your browser privacy preference is respected. Analytics stay off.');if(visitorKey)await withdraw();}
       else if(pendingRevoke){await retryRevocation();}
       else if(saved&&saved.choice==='allowed'&&saved.version===cfg.version&&Date.now()-saved.at<180*86400000){await beginAnalytics();}
       else if(saved&&saved.choice==='declined'){shadow.getElementById('privacy').hidden=true;}

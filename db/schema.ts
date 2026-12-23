@@ -25,8 +25,29 @@ export const rateLimits = sqliteTable("rate_limits", {
 export const clients = sqliteTable("clients", {
   id: text("id").primaryKey(), name: text("name").notNull(),
   intakeKeyHash: text("intake_key_hash").notNull(), active: integer("active").notNull().default(1),
+  trackingEnabled: integer("tracking_enabled").notNull().default(1),
+  whatsappEnabled: integer("whatsapp_enabled").notNull().default(0),
+  whatsappOfferLimit: integer("whatsapp_offer_limit"),
+  archivedAt: integer("archived_at"),
   createdAt: integer("created_at").notNull(),
 });
+export const workspaceActivity = sqliteTable("workspace_activity", {
+  id: text("id").primaryKey(), clientId: text("client_id").notNull(),
+  workspaceName: text("workspace_name").notNull(), action: text("action").notNull(),
+  createdAt: integer("created_at").notNull(),
+}, t => [index("idx_workspace_activity_created").on(t.createdAt), index("idx_workspace_activity_client_created").on(t.clientId,t.createdAt)]);
+export const supportRequests = sqliteTable("support_requests", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull(),
+  email: text("email").notNull(),
+  message: text("message").notNull(),
+  createdAt: integer("created_at").notNull(),
+  resolvedAt: integer("resolved_at"),
+  emailStatus: text("email_status").notNull().default("pending"),
+  emailFirstAttemptAt: integer("email_first_attempt_at"),
+  emailAttemptAt: integer("email_attempt_at"),
+  providerId: text("provider_id"),
+}, t => [index("idx_support_requests_created").on(t.createdAt), index("idx_support_requests_user_created").on(t.userId,t.createdAt)]);
 export const memberships = sqliteTable("memberships", {
   id: text("id").primaryKey(), clientId: text("client_id").notNull().references(() => clients.id),
   email: text("email").notNull(), userId: text("user_id"),
@@ -41,7 +62,7 @@ export const leads = sqliteTable("leads", {
   callConsentAt: integer("call_consent_at"), callConsentEvidence: text("call_consent_evidence").notNull().default(""),
   optedOutAt: integer("opted_out_at"), firstResponseAt: integer("first_response_at"),
   followUpAt: integer("follow_up_at"), createdAt: integer("created_at").notNull(), updatedAt: integer("updated_at").notNull(),
-}, t => [uniqueIndex("idx_leads_source").on(t.clientId, t.externalRef), index("idx_leads_client_created").on(t.clientId, t.createdAt), index("idx_leads_follow_up").on(t.clientId, t.followUpAt)]);
+}, t => [uniqueIndex("idx_leads_source").on(t.clientId, t.externalRef), index("idx_leads_client_created").on(t.clientId, t.createdAt), index("idx_leads_follow_up").on(t.clientId, t.followUpAt), index("idx_leads_client_phone").on(t.clientId, t.phone)]);
 export const workflows = sqliteTable("workflows", {
   id: text("id").primaryKey(), clientId: text("client_id").notNull().references(() => clients.id),
   template: text("template").notNull(), enabled: integer("enabled").notNull().default(0),
@@ -84,6 +105,50 @@ export const featureRequests = sqliteTable("feature_requests", {
   category: text("category").notNull(), description: text("description").notNull(),
   actor: text("actor").notNull(), createdAt: integer("created_at").notNull(),
 }, t => [index("idx_requests_client").on(t.clientId, t.createdAt)]);
+
+// One WhatsApp Business number per workspace. The access token and PIN are stored encrypted.
+export const whatsappAccounts = sqliteTable("whatsapp_accounts", {
+  clientId: text("client_id").primaryKey().references(() => clients.id),
+  wabaId: text("waba_id").notNull(), phoneId: text("phone_id"),
+  displayPhone: text("display_phone").notNull().default(""), verifiedName: text("verified_name").notNull().default(""),
+  token: text("token"), tokenExpiresAt: integer("token_expires_at"), pin: text("pin"),
+  status: text("status").notNull().default("connected"), errorCode: text("error_code"),
+  quality: text("quality"), limitTier: text("limit_tier"), onApp: integer("on_app").notNull().default(0),
+  connectedBy: text("connected_by").notNull(), connectedAt: integer("connected_at").notNull(), updatedAt: integer("updated_at").notNull(),
+}, t => [uniqueIndex("idx_whatsapp_accounts_phone").on(t.phoneId), index("idx_whatsapp_accounts_waba").on(t.wabaId)]);
+export const whatsappTemplates = sqliteTable("whatsapp_templates", {
+  id: text("id").primaryKey(), clientId: text("client_id").notNull().references(() => clients.id),
+  metaId: text("meta_id").notNull(), name: text("name").notNull(), title: text("title").notNull(), language: text("language").notNull(),
+  category: text("category").notNull(), status: text("status").notNull(), reason: text("reason"),
+  format: text("format").notNull().default("named"), sendable: integer("sendable").notNull().default(1),
+  header: text("header").notNull().default(""), body: text("body").notNull(), footer: text("footer").notNull().default(""),
+  buttons: text("buttons").notNull().default("[]"),
+  createdAt: integer("created_at").notNull(), updatedAt: integer("updated_at").notNull(),
+}, t => [uniqueIndex("idx_whatsapp_templates_name").on(t.clientId, t.name, t.language)]);
+export const whatsappCampaigns = sqliteTable("whatsapp_campaigns", {
+  id: text("id").primaryKey(), clientId: text("client_id").notNull().references(() => clients.id),
+  templateId: text("template_id").notNull().references(() => whatsappTemplates.id), title: text("title").notNull(),
+  audience: text("audience").notNull(), status: text("status").notNull().default("sending"), errorCode: text("error_code"),
+  createdBy: text("created_by").notNull(), createdAt: integer("created_at").notNull(),
+  startedAt: integer("started_at").notNull(), updatedAt: integer("updated_at").notNull(),
+}, t => [index("idx_whatsapp_campaigns_client").on(t.clientId, t.createdAt), index("idx_whatsapp_campaigns_status").on(t.status)]);
+// WhatsApp can hide the phone number of people with a username, so a contact has a phone, a WhatsApp user ID, or both.
+export const whatsappContacts = sqliteTable("whatsapp_contacts", {
+  id: text("id").primaryKey(), clientId: text("client_id").notNull().references(() => clients.id),
+  phone: text("phone"), userId: text("user_id"), name: text("name").notNull().default(""),
+  optedOutAt: integer("opted_out_at"), optOutSource: text("opt_out_source"),
+  lastInboundAt: integer("last_inbound_at"), lastMessageAt: integer("last_message_at"), readAt: integer("read_at"),
+  createdAt: integer("created_at").notNull(),
+}, t => [uniqueIndex("idx_whatsapp_contacts_phone").on(t.clientId, t.phone), uniqueIndex("idx_whatsapp_contacts_user").on(t.clientId, t.userId), index("idx_whatsapp_contacts_recent").on(t.clientId, t.lastMessageAt)]);
+export const whatsappMessages = sqliteTable("whatsapp_messages", {
+  id: text("id").primaryKey(), clientId: text("client_id").notNull().references(() => clients.id),
+  contactId: text("contact_id").notNull().references(() => whatsappContacts.id), campaignId: text("campaign_id").references(() => whatsappCampaigns.id),
+  direction: text("direction").notNull(), kind: text("kind").notNull().default("text"), body: text("body").notNull(),
+  template: text("template"), mediaId: text("media_id"), status: text("status").notNull(),
+  providerId: text("provider_id"), errorCode: text("error_code"), charge: text("charge"),
+  attempts: integer("attempts").notNull().default(0), leaseUntil: integer("lease_until"), claimToken: text("claim_token"),
+  sendAt: integer("send_at").notNull(), createdAt: integer("created_at").notNull(), updatedAt: integer("updated_at").notNull(),
+}, t => [index("idx_whatsapp_messages_month").on(t.clientId, t.sendAt), index("idx_whatsapp_messages_thread").on(t.clientId, t.contactId, t.createdAt), index("idx_whatsapp_messages_due").on(t.status, t.sendAt), index("idx_whatsapp_messages_provider").on(t.clientId, t.providerId), index("idx_whatsapp_messages_campaign").on(t.campaignId, t.status)]);
 
 export const coachingSettings = sqliteTable("coaching_settings", {
   clientId: text("client_id").primaryKey().references(() => clients.id),

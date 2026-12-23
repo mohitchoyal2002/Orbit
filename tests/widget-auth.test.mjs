@@ -10,8 +10,8 @@ function prepare(query){let values=[];return{bind(...v){values=v;return this},as
 const db={prepare,async batch(rows){sql.exec('BEGIN');try{const out=[];for(const row of rows)out.push(await row.all());sql.exec('COMMIT');return out}catch(e){sql.exec('ROLLBACK');throw e}}};
 globalThis.__widgetEnv={DB:db,ORBIT_RATE_LIMIT_SALT:'test-salt-32-characters-not-production',ORBIT_ADMIN_EMAIL:'owner@gmail.com'};
 globalThis.__widgetHeaders=new Headers();
-const result=await build({stdin:{contents:'export * as widget from "./lib/widget.ts";export * as tracking from "./app/api/tracking/route.ts";export * as shared from "./lib/widget-shared.ts";export * as google from "./lib/google-auth.ts";export * as paths from "./lib/auth-paths.ts";export * as access from "./lib/operations-access.ts";',resolveDir:new URL('..',import.meta.url).pathname},bundle:true,write:false,format:'esm',platform:'node',target:'node24',plugins:[{name:'test-platform',setup(b){b.onResolve({filter:/^(cloudflare:workers|next\/headers|next\/navigation)$/},a=>({path:a.path,namespace:'test'}));b.onLoad({filter:/.*/,namespace:'test'},a=>({contents:a.path==='cloudflare:workers'?'export const env=globalThis.__widgetEnv;':a.path==='next/headers'?'export async function headers(){return globalThis.__widgetHeaders}':'export function redirect(){throw Error("Unexpected redirect")}',loader:'js'}))}}]});
-const {widget,tracking,shared,google,paths,access}=await import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].text).toString('base64'));
+const result=await build({stdin:{contents:'export * as widget from "./lib/widget.ts";export { workspaceDashboard } from "./lib/workspaces.ts";export * as tracking from "./app/api/tracking/route.ts";export * as shared from "./lib/widget-shared.ts";export * as google from "./lib/google-auth.ts";export * as paths from "./lib/auth-paths.ts";export * as access from "./lib/operations-access.ts";',resolveDir:new URL('..',import.meta.url).pathname},bundle:true,write:false,format:'esm',platform:'node',target:'node24',plugins:[{name:'test-platform',setup(b){b.onResolve({filter:/^(cloudflare:workers|next\/headers|next\/navigation)$/},a=>({path:a.path,namespace:'test'}));b.onLoad({filter:/.*/,namespace:'test'},a=>({contents:a.path==='cloudflare:workers'?'export const env=globalThis.__widgetEnv;':a.path==='next/headers'?'export async function headers(){return globalThis.__widgetHeaders}':'export function redirect(){throw Error("Unexpected redirect")}',loader:'js'}))}}]});
+const {widget,tracking,shared,google,paths,access,workspaceDashboard}=await import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].text).toString('base64'));
 const origin='https://coaching.example',api='https://www.orbitflow.work',admin='https://admin.orbitflow.work';
 function seed(){const client=crypto.randomUUID(),site=crypto.randomUUID(),now=Date.now();sql.prepare('INSERT INTO clients(id,name,intake_key_hash,created_at) VALUES(?,?,?,?)').run(client,'Coaching','none',now);sql.prepare('INSERT INTO coaching_settings(client_id,is_demo,created_at) VALUES(?,1,?)').run(client,now);sql.prepare('INSERT INTO widget_sites(id,client_id,name,origins,privacy_url,courses,color,enabled,retention_days,created_at,updated_at) VALUES(?,?,?,?,?,?,?,1,30,?,?)').run(site,client,'Coaching widget',JSON.stringify([origin]),origin+'/privacy',JSON.stringify(shared.defaultWidgetCourses),'#fa783c',now,now);return{client,site};}
 const post=(site,data,o=origin)=>widget.handleWidget(new Request(api+'/api/widget/'+site,{method:'POST',headers:{origin:o,'content-type':'application/json'},body:JSON.stringify(data)}),site);
@@ -24,7 +24,43 @@ const report=(site,query='')=>tracking.GET(new Request(admin+'/api/tracking?site
 test('widget captures only consented activity and isolates each coaching site',async t=>{
  await t.test('public configuration never allows a foreign origin and events need consent',async()=>{const {site}=seed();assert.equal((await post(site,consent(),'https://evil.example')).status,403);assert.equal((await post(site,{action:'events',token:'fake',events:[event()]})).status,401);assert.equal((await post(site,{...consent(),analytics:false})).status,400);assert.equal(sql.prepare('SELECT COUNT(*) n FROM widget_events').get().n,0);});
  await t.test('events deduplicate, redact URL data and reject unapproved event properties',async()=>{const {site}=seed(),c=consent(),r=await post(site,c);assert.equal(r.status,200);const {token}=await r.json(),e=event();const payload={action:'events',token,events:[e]};assert.equal((await post(site,payload)).status,200);assert.equal((await (await post(site,payload)).json()).accepted,0);const saved=sql.prepare('SELECT * FROM widget_events WHERE site_id=?').get(site);assert.equal(saved.path,'/courses/mern');assert.equal((await post(site,{...payload,events:[event({properties:{email:'secret@test.com'}})]})).status,400);assert.equal((await post(site,{...payload,events:[event({path:'/account/details'})]})).status,200);assert.equal(sql.prepare('SELECT COUNT(*) n FROM widget_events WHERE site_id=?').get(site).n,1);const b=seed();assert.equal((await post(b.site,payload)).status,401);});
+ await t.test('workspace traffic counts consented views and disabling tracking preserves intake',async()=>{
+  const {site,client}=seed();
+  const accepted=await post(site,consent());
+  const {token}=await accepted.json();
+  assert.equal((await post(site,{action:'events',token,events:[event()]})).status,200);
+  const snapshot=await workspaceDashboard(client);
+  assert.equal(snapshot.pageViews,1);
+  assert.equal(snapshot.activeVisitors,1);
+  sql.prepare('UPDATE clients SET tracking_enabled=0 WHERE id=?').run(client);
+  assert.equal((await post(site,consent())).status,403);
+  assert.equal((await post(site,{action:'events',token,events:[event()]})).status,403);
+  assert.equal((await post(site,enquiry({token}))).status,201);
+  const updated=await workspaceDashboard(client);
+  assert.equal(updated.pageViews,1);
+  assert.equal(updated.activeVisitors,0);
+  assert.equal(sql.prepare('SELECT visitor_id FROM widget_submissions WHERE site_id=?').get(site).visitor_id,null);
+ });
  await t.test('phone-only enquiry works without analytics; retry creates one lead and no outgoing messages',async()=>{const {site,client}=seed(),e=enquiry();assert.equal((await post(site,{...e,contactConsent:false})).status,400);assert.equal((await post(site,e)).status,201);assert.equal((await post(site,e)).status,200);assert.equal((await post(site,{...e,name:'Changed'})).status,409);assert.equal(sql.prepare('SELECT COUNT(*) n FROM leads WHERE client_id=?').get(client).n,1);assert.equal(sql.prepare('SELECT COUNT(*) n FROM coaching_messages WHERE client_id=?').get(client).n,0);assert.equal(sql.prepare('SELECT visitor_id FROM widget_submissions WHERE site_id=?').get(site).visitor_id,null);});
+ await t.test('offers need the new WhatsApp wording, and an old page only records what it showed',async()=>{
+  const {site,client}=seed(),version=shared.WHATSAPP_NOTICE_VERSION;
+  const lead=()=>sql.prepare('SELECT consent_at,consent_evidence FROM leads WHERE client_id=?').get(client);
+  const config=await (await widget.handleWidget(new Request(api+'/api/widget/'+site,{headers:{origin}}),site)).json();
+  assert.equal(config.whatsappVersion,version);
+  assert.match(config.whatsappNotice,/offers/);
+  assert.equal((await post(site,enquiry())).status,201);
+  assert.equal(lead().consent_at,null);
+  assert.equal((await post(site,enquiry({whatsappConsent:true}))).status,201);
+  assert.ok(lead().consent_evidence.includes(shared.WHATSAPP_UPDATES_NOTICE));
+  assert.equal((await post(site,enquiry({whatsappConsent:true,whatsappVersion:version}))).status,201);
+  assert.ok(lead().consent_evidence.includes(shared.WHATSAPP_NOTICE));
+  const agreed=lead();
+  assert.equal((await post(site,enquiry({whatsappConsent:true}))).status,201);
+  assert.deepEqual({...lead()},{...agreed},'an older page does not replace a wider permission');
+  sql.prepare("UPDATE leads SET consent_at=NULL,opted_out_at=? WHERE client_id=?").run(Date.now(),client);
+  assert.equal((await post(site,enquiry({whatsappConsent:true,whatsappVersion:version}))).status,201);
+  assert.equal(lead().consent_at,null,'ticking the box again does not undo STOP');
+ });
  await t.test('withdrawal deletes history, unlinks the enquiry and rejects queued/replayed sessions',async()=>{const {site}=seed(),c=consent(),{token}=await (await post(site,c)).json();await post(site,{action:'events',token,events:[event()]});await post(site,enquiry({token}));assert.ok(sql.prepare('SELECT visitor_id FROM widget_submissions WHERE site_id=?').get(site).visitor_id);assert.equal((await post(site,{action:'revoke',visitorKey:c.visitorKey})).status,200);assert.equal(sql.prepare('SELECT COUNT(*) n FROM widget_events WHERE site_id=?').get(site).n,0);assert.equal(sql.prepare('SELECT COUNT(*) n FROM widget_sessions WHERE site_id=?').get(site).n,0);assert.equal(sql.prepare('SELECT visitor_id FROM widget_submissions WHERE site_id=?').get(site).visitor_id,null);assert.equal((await post(site,c)).status,409);assert.equal((await post(site,{action:'events',token,events:[event()]})).status,401);assert.equal((await post(site,consent())).status,200);});
  await t.test('reports and exports require membership; exports omit contacts and expired events',async()=>{const {site,client}=seed(),{token}=await (await post(site,consent())).json();await post(site,{action:'events',token,events:[event()]});await post(site,enquiry({token}));globalThis.__widgetHeaders=new Headers();assert.equal((await report(site)).status,401);login('outsider@gmail.com','outsider');assert.equal((await report(site)).status,403);sql.prepare('INSERT INTO memberships(id,client_id,email,created_at) VALUES(?,?,?,?)').run(crypto.randomUUID(),client,'member@gmail.com',Date.now());login('member@gmail.com','member');const res=await report(site,'&export=events');assert.equal(res.status,200);const data=await res.json();assert.equal(data.events.length,1);assert.ok(!JSON.stringify(data).includes('9876543210'));assert.ok(!JSON.stringify(data).includes('Demo Student'));sql.prepare('UPDATE widget_events SET expires_at=0 WHERE site_id=?').run(site);assert.equal((await (await report(site,'&export=events')).json()).events.length,0);await widget.purgeExpiredWidgetData(site);assert.equal(sql.prepare('SELECT COUNT(*) n FROM widget_events WHERE site_id=?').get(site).n,0);});
 });

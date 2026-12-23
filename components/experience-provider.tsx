@@ -1,22 +1,23 @@
 "use client";
 
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { Pause, Play } from "lucide-react";
 import MotionOrchestrator from "./motion-orchestrator";
 
-const Experience = createContext({ motion: false, toggleMotion: () => {} });
+const Experience = createContext({ motion: false });
 export const useExperience = () => useContext(Experience);
 
 export function ExperienceProvider({ children }: { children: ReactNode }) {
-  const [motion, setMotion] = useState(false);
+  // Unknown until the device preference is read, so the hero entrance is not cut off by a false "off".
+  const [choice, setMotion] = useState<boolean>();
+  const motion = choice ?? false;
   const enabled = useRef(false);
   useEffect(() => {
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
     const sync = () => {
-      let choice = null;
-      try { choice = localStorage.getItem("orbit-motion"); } catch { /* Device storage is optional. */ }
-      setMotion(!reduced.matches && !connection?.saveData && choice !== "off");
+      let saved = null;
+      try { saved = localStorage.getItem("orbit-motion"); } catch { /* Device storage is optional. */ }
+      setMotion(!reduced.matches && !connection?.saveData && saved !== "off");
     };
     sync();
     reduced.addEventListener("change", sync);
@@ -25,9 +26,10 @@ export function ExperienceProvider({ children }: { children: ReactNode }) {
   }, []);
   useEffect(() => {
     enabled.current = motion;
+    if (choice === undefined) return;
     document.documentElement.dataset.motion = motion ? "on" : "off";
     return () => { delete document.documentElement.dataset.motion; };
-  }, [motion]);
+  }, [choice, motion]);
 
   // These visual effects never intercept clicks, change focus or record activity.
   useEffect(() => {
@@ -64,17 +66,8 @@ export function ExperienceProvider({ children }: { children: ReactNode }) {
     window.addEventListener("blur", reset);
     return () => { cancelAnimationFrame(frame); reset(); document.removeEventListener("pointermove", move); document.removeEventListener("pointerleave", reset); window.removeEventListener("blur", reset); };
   }, []);
-  function toggleMotion() {
-    // An explicit pause always wins; operating-system reduced motion stays respected.
-    const next = !motion && !matchMedia("(prefers-reduced-motion: reduce)").matches;
-    setMotion(next);
-    try { localStorage.setItem("orbit-motion", next ? "on" : "off"); } catch { /* Optional preference. */ }
-  }
-  return <Experience.Provider value={{ motion, toggleMotion }}>
+  return <Experience.Provider value={{ motion }}>
     {children}
     <MotionOrchestrator motion={motion}/>
-    <button className="experience-motion" onClick={toggleMotion} aria-pressed={motion} aria-label={motion ? "Pause animations" : "Enable animations (respects reduced motion)"}>
-      {motion ? <Pause size={14}/> : <Play size={14}/>}<span>{motion ? "Motion on" : "Motion off"}</span>
-    </button>
   </Experience.Provider>;
 }

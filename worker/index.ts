@@ -3,6 +3,7 @@ import { handleImageOptimization, DEFAULT_DEVICE_SIZES, DEFAULT_IMAGE_SIZES } fr
 import handler from "vinext/server/app-router-entry";
 import { domainRedirect, SITE_HOST_HEADER, surfaceForHostname } from "../lib/site-domains";
 import { processVoiceCalls } from "../lib/voice";
+import { processWhatsApp } from "../lib/whatsapp-messages";
 
 interface Env {
   ASSETS: Fetcher;
@@ -53,11 +54,15 @@ const worker = {
     if(request.method==="POST"&&result.ok&&(/^\/api\/(intake|widget|coaching)(\/|$)/.test(url.pathname)||url.pathname==="/api/operations"||url.pathname.startsWith("/api/voice/webhook/"))) {
       ctx.waitUntil(processVoiceCalls().catch(()=>{console.error("Call queue processing deferred to runner");}));
     }
+    // Delivery reports arrive while a campaign is sending, so each one also sends the next few messages.
+    if (request.method === "POST" && result.ok && /^\/api\/whatsapp(\/webhook)?$/.test(url.pathname)) {
+      ctx.waitUntil(processWhatsApp().catch(() => { console.error("WhatsApp queue processing deferred to runner"); }));
+    }
     response.headers.set("X-Content-Type-Options", "nosniff");
     response.headers.set("Referrer-Policy", url.pathname.startsWith("/api/auth/")||url.pathname.startsWith("/api/voice/") ? "no-referrer" : "strict-origin-when-cross-origin");
     response.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
     response.headers.set("Content-Security-Policy", "object-src 'none'; base-uri 'self'; form-action 'self'");
-    if (surfaceForHostname(url.hostname) !== "marketing" || url.pathname.startsWith("/studio") || url.pathname.startsWith("/portal") || url.pathname.startsWith("/coaching") || url.pathname.startsWith("/api/") || ["/login", "/logout", "/tracking", "/widget-demo", "/signed-out", "/calling"].includes(url.pathname)) {
+    if (surfaceForHostname(url.hostname) !== "marketing" || url.pathname.startsWith("/studio") || url.pathname.startsWith("/portal") || url.pathname.startsWith("/coaching") || url.pathname.startsWith("/api/") || ["/login", "/logout", "/tracking", "/widget-demo", "/signed-out", "/calling", "/subscription", "/whatsapp"].includes(url.pathname)) {
       response.headers.set("Cache-Control", "private, no-store");
       response.headers.set("X-Robots-Tag", "noindex, nofollow");
     }

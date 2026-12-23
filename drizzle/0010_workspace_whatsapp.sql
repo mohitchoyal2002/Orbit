@@ -1,0 +1,1 @@
+ALTER TABLE `clients` ADD `whatsapp_enabled` integer DEFAULT 0 NOT NULL;

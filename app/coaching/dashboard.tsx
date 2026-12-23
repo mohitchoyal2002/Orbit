@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select,SelectTrigger,SelectValue,SelectContent,SelectItem } from "@/components/ui/select";
-import { Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription } from "@/components/ui/dialog";
+import { DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import WorkspaceDialog from "@/components/workspace-dialog";
 import { Tabs,TabsList,TabsTrigger,TabsContent } from "@/components/ui/tabs";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Table,TableHeader,TableBody,TableHead,TableRow,TableCell } from "@/components/ui/table";
@@ -13,6 +14,7 @@ import { coachingCourses,coachingStages,courseName,indiaTime,stageLabels,type Co
 import { parseCoachingCsv } from "@/lib/coaching-csv";
 import WorkspaceNav from "@/components/workspace-nav";
 import type { SiteNavigation } from "@/lib/site-domains";
+import type { ActiveWorkspace } from "@/lib/operations-access";
 
 type ActionResult={error?:string;clientId:string;created:number;duplicates:number;results:{id:string;duplicate:boolean}[]};
 type Workspace={id:string;name:string;is_demo:number};
@@ -21,7 +23,7 @@ function Choice({value,onChange,options,label,disabled=false}:{value:string;onCh
 const courseOptions=[{value:"undecided",label:"Help me choose"},...coachingCourses.map(c=>({value:c.id,label:c.name}))];
 const centreOptions=["Bhawarkua","Vijay Nagar","Online"].map(value=>({value,label:value}));
 const displayStatus=(value:string)=>value.replaceAll("_"," ");
-export default function CoachingDashboard({navigation}:{navigation:SiteNavigation}){
+export default function CoachingDashboard({navigation,workspaces}:{navigation:SiteNavigation;workspaces:ActiveWorkspace[]}){
   const [directory,setDirectory]=useState<Workspace[]>([]),[owner,setOwner]=useState(false),[client,setClient]=useState(""),[selected,setSelected]=useState(""),[data,setData]=useState<CoachingData|null>(null),[page,setPage]=useState(0);
   const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState(""),[modal,setModal]=useState<"lead"|"slot"|null>(null),[tab,setTab]=useState("conversation");
   const [course,setCourse]=useState("mern"),[centre,setCentre]=useState("Bhawarkua"),[consent,setConsent]=useState(false),[csv,setCsv]=useState(""),[preview,setPreview]=useState<ReturnType<typeof parseCoachingCsv>|null>(null);
@@ -58,8 +60,9 @@ export default function CoachingDashboard({navigation}:{navigation:SiteNavigatio
   }
   const filtered=data?.students.filter(x=>filter==="all"||filter==="handoff"?filter!=="handoff"||x.handoff:x.stage===filter)||[];
   const messageAllowed=!!s&&!s.opted_out_at&&(asStudent&&data?.demo||s.last_inbound_at&&Date.now()-s.last_inbound_at<86400000);
+  const workspace=workspaces.find(w=>w.id===client);
   return <main className="ca-page">
-    <WorkspaceNav active="admissions" owner={owner} websiteHref={navigation.websiteHref} portalHref={navigation.portalHref} studioHref={navigation.studioHref}/>
+    <WorkspaceNav active="admissions" owner={owner} websiteHref={navigation.websiteHref} portalHref={navigation.portalHref} studioHref={navigation.studioHref} clientId={client || undefined} tracking={!!workspace?.tracking_enabled} whatsapp={!!workspace?.whatsapp_enabled} calling={!!workspace?.calling_enabled}/>
     <div className="ca-title"><div><p className="ca-eyebrow">COACHING OPERATIONS</p><h1>Admissions.</h1><p className="workspace-description">Conversations, demo classes and student follow-ups.</p></div><div className="ca-actions">{owner&&<Button variant="outline" disabled={busy} onClick={()=>void openDemo()}>Open prospect demo</Button>}{data&&<Button onClick={()=>openModal("lead")} disabled={busy}><Plus size={17}/>Add enquiry</Button>}</div></div>
     {error&&<div className="ca-error" role="alert">{error}<Button variant="outline" size="sm" onClick={()=>{setError("");void (client?load():loadDirectory())}}>Retry</Button></div>}
     {notice&&<p className="ca-notice" role="status"><Check size={16}/>{notice}</p>}
@@ -97,10 +100,10 @@ export default function CoachingDashboard({navigation}:{navigation:SiteNavigatio
       </div>
       <footer className="ca-footer"><span>OrbitFlow · Coaching admissions</span><a href="https://www.programmerspoint.in/" target="_blank" rel="noreferrer">Course information source</a><span>Fees, batch dates and placement terms need institute confirmation.</span></footer>
     </>}
-    <Dialog open={!!modal} onOpenChange={open=>{if(!open&&!busy)setModal(null)}}><DialogContent className="ca-dialog"><DialogHeader><DialogTitle>{modal==="slot"?"Publish a demo slot":"Add course enquiries"}</DialogTitle><DialogDescription>{modal==="slot"?"Set a time and capacity. Students can book available seats.":data?.demo?"All entries and messages in this workspace are for simulation.":"Record the student's details and actual WhatsApp permission."}</DialogDescription></DialogHeader>{error&&<p role="alert" className="ca-error">{error}</p>}
+    <WorkspaceDialog open={!!modal} onOpenChange={open=>{if(!open&&!busy)setModal(null)}} className="ca-dialog"><DialogHeader><DialogTitle>{modal==="slot"?"Publish a demo slot":"Add course enquiries"}</DialogTitle><DialogDescription>{modal==="slot"?"Set a time and capacity. Students can book available seats.":data?.demo?"All entries and messages in this workspace are for simulation.":"Record the student's details and actual WhatsApp permission."}</DialogDescription></DialogHeader>{error&&<p role="alert" className="ca-error">{error}</p>}
       {modal==="lead"&&<Tabs defaultValue="manual"><TabsList><TabsTrigger value="manual">One enquiry</TabsTrigger><TabsTrigger value="csv">Import CSV</TabsTrigger></TabsList><TabsContent value="manual"><form onSubmit={addLead}><div className="ca-form-grid"><Field label="Student name"><Input name="name" required minLength={2} maxLength={100}/></Field><Field label="Mobile number"><Input name="phone" required type="tel" placeholder="10-digit Indian number or +country code" maxLength={25}/></Field><Field label="Email (optional)"><Input type="email" name="email" maxLength={254}/></Field><Field label="Source"><Input name="source" defaultValue={data?.demo?"Demo form":"Website enquiry"} maxLength={160}/></Field><Field label="Interested course"><Choice value={course} onChange={setCourse} label="Course" options={courseOptions}/></Field><Field label="Preferred centre"><Choice value={centre} onChange={setCentre} label="Centre" options={centreOptions}/></Field></div><label className="ca-checkbox"><Checkbox checked={consent} onCheckedChange={v=>setConsent(v===true)}/><span>{data?.demo?"Simulate permission for this demo contact":"This student agreed to WhatsApp messages from this business"}</span></label>{consent&&<><Field label="Permission received at (device timezone)"><Input type="datetime-local" name="consentAt" required/></Field><Field label="Consent wording / source reference"><Textarea name="evidence" required minLength={10} maxLength={1000} placeholder={data?.demo?"Simulation consent — not permission for live messaging":"Form reference and the permission wording shown to the student"}/></Field></>}<Button disabled={busy}>Save enquiry</Button></form></TabsContent><TabsContent value="csv"><p className="ca-muted">Required headers: <code>name,phone</code>. Optional: <code>email,course,centre,source,consent_at,consent_evidence</code>. Up to 50 rows; duplicate numbers are skipped.</p><Field label="CSV file"><Input type="file" accept=".csv,text/csv" onChange={async e=>{const f=e.target.files?.[0];setPreview(null);if(f){if(f.size>64000){setError("Use a file smaller than 64 KB.");return;}setCsv(await f.text());}}}/></Field><Field label="CSV content"><Textarea rows={7} value={csv} onChange={e=>{setCsv(e.target.value);setPreview(null)}} placeholder={'name,phone,course\nSample Student,+447700900020,mern'}/></Field><p className="ca-muted">Course values: mern, data-science, data-analytics, java, python, testing, undecided. Consent times require ISO format with timezone. An empty consent field never opts someone in.</p><Button variant="outline" onClick={()=>{try{setPreview(parseCoachingCsv(csv));setError("")}catch(e){setError(e instanceof Error?e.message:"Invalid CSV")}}}><Upload size={16}/>Preview import</Button>{preview&&<><div className="ca-import-preview"><Table><TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Phone</TableHead><TableHead>Permission</TableHead></TableRow></TableHeader><TableBody>{preview.map((r,i)=><TableRow key={i}><TableCell>{r.name}</TableCell><TableCell>{r.phone}</TableCell><TableCell>{r.consentAt?"Evidence provided":"No opt-in"}</TableCell></TableRow>)}</TableBody></Table></div><Button disabled={busy} onClick={async()=>{const r=await act({action:"import",leads:preview},"Import complete.");if(r){setNotice(`${r.created} added · ${r.duplicates} duplicates skipped.`);setModal(null);setPage(0);}}}>Import {preview.length} enquiries</Button></>}</TabsContent></Tabs>}
       {modal==="slot"&&<form onSubmit={async e=>{e.preventDefault();const f=new FormData(e.currentTarget);const r=await act({action:"slot",id:operationId.current,course,centre,startsAt:new Date(String(f.get("startsAt"))).getTime(),capacity:Number(f.get("capacity"))},"Demo slot published.");if(r)setModal(null)}}><Field label="Course"><Choice value={course} onChange={setCourse} label="Slot course" options={courseOptions.filter(x=>x.value!=="undecided")}/></Field><Field label="Centre"><Choice value={centre} onChange={setCentre} label="Slot centre" options={centreOptions}/></Field><Field label="Start time (device timezone)"><Input type="datetime-local" name="startsAt" required/></Field><Field label="Available seats"><Input type="number" name="capacity" defaultValue="1" min={1} max={100} required/></Field><Button disabled={busy}>Publish slot</Button></form>}
-    </DialogContent></Dialog>
+    </WorkspaceDialog>
     {busy&&<div className="ca-saving" role="status">Saving changes…</div>}
   </main>;
 }

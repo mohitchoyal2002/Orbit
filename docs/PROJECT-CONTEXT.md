@@ -221,6 +221,8 @@ The repository includes a restricted per-client WhatsApp Cloud API adapter with:
 - durable retries and `needs_review` for ambiguous sends;
 - STOP suppression.
 
+Clients can also connect their own number on `/whatsapp` for chats, templates and campaigns. Its rules are in `docs/whatsapp.md`. No live Meta account has been connected yet.
+
 The Programmer's Point prospect workspace remains a simulation. A real institute must authorize its own account, templates, number, privacy wording and recipients in a separate live client workspace.
 
 ## 11. AI calling
@@ -352,6 +354,7 @@ Values live in Sites environment settings or GitHub Actions secrets, not in sour
 | `ORBIT_GEMINI_KEY` | Optional synthetic-demo classifier key |
 | `ORBIT_GEMINI_MODEL` | Optional Gemini model override |
 | `ORBIT_COACHING_CONNECTORS_JSON` | Per-client WhatsApp pilot connectors |
+| `ORBIT_META_APP_ID`, `ORBIT_META_APP_SECRET`, `ORBIT_META_CONFIG_ID`, `ORBIT_META_WEBHOOK_TOKEN`, `ORBIT_META_TOKEN_KEY` | OrbitFlow's Meta app for client WhatsApp numbers; see `docs/whatsapp.md` |
 | `ORBIT_HUBSPOT_TOKEN` or existing per-client connector setting | HubSpot contact synchronization |
 | `ORBIT_SARVAM_KEY` | Model API key used for voice preview |
 | `ORBIT_SARVAM_VOICE_KEY` | OrbitFlow-owned Voice Agents key |

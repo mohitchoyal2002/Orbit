@@ -1,16 +1,17 @@
+import { createWorkspace } from "@/lib/workspaces";
 import { z } from "zod";
 import { database } from "@/db/connection";
 import { hashValue } from "@/lib/enquiries";
-import { body, clientAccess, endpoint, HttpError, identity, monthBounds, ownerAccess, reply } from "@/lib/operations-access";
+import { body, clientAccess, endpoint, HttpError, identity, listActiveWorkspaces, monthBounds, ownerAccess, reply } from "@/lib/operations-access";
 import { addLead, connectionStatus, leadInput, processJobs, queueJob, reportMetrics, saveReport } from "@/lib/workflow-engine";
-import { leadStatuses, onboardingItems, requestCategories, workflowTemplates } from "@/lib/operations-shared";
+import { leadStatuses, onboardingItems, requestCategories } from "@/lib/operations-shared";
 
 export const GET = (request:Request) => endpoint(async()=>{
   const user=await identity(),db=database(),url=new URL(request.url),clientId=url.searchParams.get("client");
   if(!clientId){
-    const rows=user.owner?await db.prepare("SELECT id, name, active FROM clients ORDER BY created_at DESC LIMIT 200").all():await db.prepare("SELECT DISTINCT c.id, c.name, c.active FROM clients c JOIN memberships m ON m.client_id = c.id WHERE c.active = 1 AND m.active = 1 AND (m.user_id = ? OR (m.user_id IS NULL AND m.email = ?)) ORDER BY c.name LIMIT 200").bind(user.id,user.email).all();
+    const clients=await listActiveWorkspaces(user);
     const demand=user.owner?await db.prepare("SELECT category, COUNT(DISTINCT client_id) AS clients, COUNT(*) AS requests FROM feature_requests GROUP BY category ORDER BY clients DESC, requests DESC").all():null;
-    return reply({owner:user.owner,clients:rows.results,demand:demand?.results||[]});
+    return reply({owner:user.owner,clients,demand:demand?.results||[]});
   }
   const access=await clientAccess(clientId),month=url.searchParams.get("month")||new Date().toISOString().slice(0,7);monthBounds(month);
   const page=Number(url.searchParams.get("page")||0);
@@ -53,14 +54,8 @@ const schema=z.discriminatedUnion("action",[
 export const POST=(request:Request)=>endpoint(async()=>{
   const data=await body(request,schema),db=database(),now=Date.now();
   if(data.action==="createClient"){
-    await ownerAccess();const key=`orb_${crypto.randomUUID()}${crypto.randomUUID()}`,hash=await hashValue(key);
-    if(await db.prepare("SELECT id FROM clients WHERE id = ?").bind(data.requestId).first())throw new HttpError(409,"Workspace already created. Refresh the workspace list.");
-    await db.batch([
-      db.prepare("INSERT INTO clients (id, name, intake_key_hash, created_at) VALUES (?, ?, ?, ?)").bind(data.requestId,data.name,hash,now),
-      db.prepare("INSERT INTO memberships (id, client_id, email, created_at) VALUES (?, ?, ?, ?)").bind(crypto.randomUUID(),data.requestId,data.email.toLowerCase(),now),
-      ...workflowTemplates.map(t=>db.prepare("INSERT INTO workflows (id, client_id, template) VALUES (?, ?, ?)").bind(`${data.requestId}:${t.key}`,data.requestId,t.key)),
-    ]);
-    return reply({ok:true,clientId:data.requestId,intakeKey:key},201);
+    await ownerAccess();
+    return reply(await createWorkspace(data,now),201);
   }
   const {user}=await clientAccess(data.client);
   if(["addMember","revokeMember","rotateKey","workflow","sendWhatsApp","retryJob","resolveJob","run","caseDraft"].includes(data.action)&&!user.owner)throw new HttpError(403,"Only the studio owner can perform this action.");

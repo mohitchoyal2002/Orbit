@@ -82,7 +82,7 @@ export async function processOutgoing(client?:string,transport:typeof fetch=fetc
     if(m.kind!=="text"&&!template){await finish("blocked","template_missing");continue;}
     const content=m.kind==="text"?{type:"text",text:{body:m.body}}:{type:"template",template:{name:template,language:{code:c.language},components:[{type:"body",parameters:(JSON.parse(m.parameters) as string[]).map(text=>({type:"text",text}))}]}};
     try{
-      const r=await transport(`https://graph.facebook.com/${c.version}/${c.phoneId}/messages`,{method:"POST",headers:{Authorization:`Bearer ${c.token}`,"Content-Type":"application/json"},body:JSON.stringify({messaging_product:"whatsapp",to:s.phone.slice(1),biz_opaque_callback_data:m.id,...content}),redirect:"error",signal:AbortSignal.timeout(10000)});
+      const r=await transport(`https://graph.facebook.com/${c.version}/${c.phoneId}/messages`,{method:"POST",headers:{Authorization:`Bearer ${c.token}`,"Content-Type":"application/json"},body:JSON.stringify({messaging_product:"whatsapp",to:s.phone.slice(1),biz_opaque_callback_data:m.id,...content}),redirect:"manual",signal:AbortSignal.timeout(10000)});
       if(r.status===429){const wait=Number(r.headers.get("retry-after")||0);await finish(m.attempts<5?"retry":"failed","rate_limited",null,Math.max(60000,Number.isFinite(wait)?Math.min(wait*1000,86400000):0));continue;}
       if(!r.ok){await finish(r.status>=500?"needs_review":"failed",`provider_http_${r.status}`);continue;}
       const data=await r.json() as {messages?:{id?:string}[]};const id=data.messages?.[0]?.id;

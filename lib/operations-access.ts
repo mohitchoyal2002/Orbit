@@ -1,5 +1,6 @@
 import { getUser } from "@/app/auth";
-import { database, runtimeConfig } from "@/db/connection";
+import { database } from "@/db/connection";
+import { isStudioOwnerEmail } from "@/lib/admin";
 import { requestOriginAllowed, readBoundedJson } from "@/lib/enquiries";
 import type { z } from "zod";
 
@@ -15,13 +16,35 @@ export async function endpoint(fn: () => Promise<Response>) {
 export async function identity() {
   const user = await getUser();
   if (!user?.id || !user.email) throw new HttpError(401,"Sign in to OrbitFlow to continue.");
-  return {...user,id:user.id,email:user.email.toLowerCase(),owner:user.email.toLowerCase() === runtimeConfig().ORBIT_ADMIN_EMAIL?.toLowerCase()};
+  return {...user,id:user.id,email:user.email.toLowerCase(),owner:isStudioOwnerEmail(user.email)};
 }
 export async function ownerAccess() {
   const user = await identity();
   if (!user.owner) throw new HttpError(403,"Only the studio owner can change this setting.");
   return user;
 }
+export type ActiveWorkspace = {
+  id: string;
+  name: string;
+  active: number;
+  tracking_enabled: number;
+  whatsapp_enabled: number;
+  calling_enabled: number;
+};
+
+export async function listActiveWorkspaces(user: { id: string | null; email: string }) {
+  const db = database();
+  const fields = "c.id,c.name,c.active,c.tracking_enabled,c.whatsapp_enabled,COALESCE(v.admin_enabled,0) AS calling_enabled";
+  const query = isStudioOwnerEmail(user.email)
+    ? db.prepare(`SELECT ${fields} FROM clients c LEFT JOIN voice_settings v ON v.client_id=c.id
+        WHERE c.active=1 ORDER BY c.created_at DESC,c.id LIMIT 200`)
+    : db.prepare(`SELECT ${fields} FROM clients c LEFT JOIN voice_settings v ON v.client_id=c.id
+        WHERE c.active=1 AND EXISTS(SELECT 1 FROM memberships m WHERE m.client_id=c.id AND m.active=1
+          AND (m.user_id=? OR (m.user_id IS NULL AND m.email=?))) ORDER BY c.name,c.id LIMIT 200`)
+      .bind(user.id,user.email.toLowerCase());
+  return (await query.all<ActiveWorkspace>()).results;
+}
+
 export async function clientAccess(clientId: string) {
   const user = await identity();
   if (!/^[0-9a-f-]{36}$/.test(clientId)) throw new HttpError(400,"Select a workspace.");

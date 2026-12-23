@@ -34,6 +34,41 @@ function callbackInfo(payload){const u=new URL(payload.body.webhook_config.url);
 const callback=(info,payload)=>webhook.POST(new Request(base+'/api/voice/webhook/'+info.id+'?token='+info.token,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)}),{params:Promise.resolve({attempt:info.id})});
 
 test('AI calling: real routes, SQLite transactions, isolated Sarvam transport',async t=>{
+ t.mock.method(Date,'now',()=>NOW);
+ await t.test('hybrid dispatch uses the existing queue and authenticated result callback', async () => {
+  reset();
+  const client=fixture({connected:false});
+  const env=globalThis.__voiceEnv;
+  Object.assign(env,{
+    ORBIT_HYBRID_VOICE_CLIENTS:JSON.stringify([client]),
+    ORBIT_HYBRID_VOICE_URL:'https://voice.example.test',
+    ORBIT_HYBRID_VOICE_CALLER_ID:'+918000000001',
+    ORBIT_HYBRID_VOICE_TOKEN:'synthetic-gateway-secret-for-tests',
+  });
+  try {
+    assert.equal((await (await get(client)).json()).voiceProvider,'hybrid');
+    await lead(client);
+    due(client);
+    let sent;
+    const calls=await voice.processVoiceCalls(client,async (url, options) => {
+      assert.equal(url.href,'https://voice.example.test/calls');
+      assert.equal(options.headers.Authorization,'Bearer synthetic-gateway-secret-for-tests');
+      sent=JSON.parse(options.body);
+      return Response.json({providerId:'exotel-test-id'});
+    },NOW);
+    assert.equal(calls[0]?.status,'awaiting_result');
+    assert.equal(sent.variables.business_name,'Example Coaching');
+    assert.match(sent.greeting,/Example Coaching/);
+    const attempt=sql.prepare('SELECT * FROM voice_attempts WHERE id=?').get(sent.attemptId);
+    assert.equal(attempt.provider_id,'exotel-test-id');
+    const token=new URL(sent.callback).searchParams.get('token');
+    const response=await callback({id:sent.attemptId,token},result(attempt));
+    assert.equal(response.status,200);
+    assert.equal(sql.prepare('SELECT status FROM voice_calls WHERE client_id=?').get(client).status,'completed');
+  } finally {
+    for (const field of ['CLIENTS','URL','CALLER_ID','TOKEN']) delete env['ORBIT_HYBRID_VOICE_'+field];
+  }
+ });
  await t.test('spoken identity matches saved client branding in preview, provider request and audit snapshot',async()=>{
   reset();const c=fixture(),d=fixture();
   sql.prepare('UPDATE clients SET name=? WHERE id=?').run('Programmer’s Point · OrbitFlow demo',c);
