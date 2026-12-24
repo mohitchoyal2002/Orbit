@@ -36,7 +36,7 @@ OrbitFlow helps service businesses in India follow up on their enquiries. The ow
 
 ## Where things stand
 
-The tab removal is on `main` as commit `8f43720`, but the live site shows it only after the owner publishes it. The billing work is **not committed yet**. Do not run `git checkout`, `git clean`, `git stash` or `git reset` on uncommitted work.
+The live site runs commit `8163cea`, with the tab removal and billing. The owner chose to run it with Razorpay **test** keys for now, so no real money is charged and any client can subscribe without paying. Do not run `git checkout`, `git clean`, `git stash` or `git reset` on uncommitted work.
 
 | Area | State |
 | --- | --- |
@@ -45,10 +45,10 @@ The tab removal is on `main` as commit `8f43720`, but the live site shows it onl
 | Feature switches for each workspace | Built. AI tracking, WhatsApp and AI calling tabs show only when the admin turns them on |
 | WhatsApp for clients: connect, chats, templates, campaigns | Built and tested against a fake Meta. **No real Meta account has been connected and no real message sent** |
 | Monthly offer limit and Meta cost estimate | Built. Payment for extra offers does not exist |
-| Subscriptions with UPI Autopay, invoices and admin totals | Built and tried in Razorpay test mode. **No live payment yet.** Clients are locked out once the Razorpay keys are set |
+| Subscriptions with UPI Autopay, invoices and admin totals | Live with Razorpay test keys. Subscribing and cancelling work there. **No real payment yet.** The owner turns the client lock on or off on the admin dashboard |
 | AI calling | Older work with an unsolved delivery problem. See "AI calling" in `docs/PROJECT-CONTEXT.md` |
 
-Commit `d938b14` renumbered the migrations: `0008_flippant_mindworm` came first on the live database, so the workspace and WhatsApp migrations are now `0009` to `0013`. Billing adds `0014_subscriptions`.
+Commit `d938b14` renumbered the migrations: `0008_flippant_mindworm` came first on the live database, so the workspace and WhatsApp migrations are now `0009` to `0013`. Billing added `0014_subscriptions`, and the lock switch adds `0015_platform_settings`.
 
 ## What the owner decided
 
@@ -83,12 +83,12 @@ Commit `d938b14` renumbered the migrations: `0008_flippant_mindworm` came first 
 
 | # | Task | Who | Waiting for |
 | --- | --- | --- | --- |
-| 1 | Publish the tab removal | Owner | Commit `8f43720` is on `main` |
+| 1 | Set `ORBIT_RAZORPAY_WEBHOOK_SECRET` in Sites. The live webhook answered 503 on 25 December because it was missing | Owner | Value is in the local `.env` |
 | 2 | Create the Meta app, verify the business, pass App Review | Owner | Steps in `docs/whatsapp.md` |
 | 3 | Set the five `ORBIT_META_*` values and test with a real number | Owner and agent | Task 2 |
 | 4 | Create the Razorpay account | Owner | Done. Test keys go only in the local `.env` |
-| 5 | Commit and publish billing with migration `0014` | Owner decides | Owner's go-ahead |
-| 6 | Set live keys and the webhook, then try one live payment | Owner and agent | Task 5. Steps are in `docs/billing.md` |
+| 5 | Commit and publish the lock switch with migration `0015` | Owner decides | Owner's go-ahead |
+| 6 | Replace the test keys with live keys, then try one live payment. Webhooks exist in both Razorpay modes with the same secret | Owner and agent | Task 5. Steps are in `docs/billing.md` |
 | 7 | Schedule `/api/runner` | Agent | Owner's go-ahead |
 | 8 | Apply to become a Solution Partner, then share the credit line with clients | Owner, then agent | Meta's approval |
 
@@ -104,7 +104,7 @@ About task 7: the GitHub workflow calls only `/api/voice/runner`. Nothing calls 
 - **Provider requests:** use `redirect: "manual"`. Cloudflare Workers reject `redirect: "error"`. Several older WhatsApp, HubSpot, email and AI requests used it and probably failed live. They are fixed here but not checked live.
 - **Several sessions:** other AI sessions also push to GitHub and publish. Run `git fetch` and compare with `origin/main` before starting.
 - **D1 search:** patterns for `LIKE` over 50 bytes fail, and a Hindi name can pass that. Use `instr`, as in `lib/whatsapp-messages.ts`.
-- **Missing migrations:** without `0008` to `0014`, the client and admin pages fail.
+- **Missing migrations:** without `0008` to `0015`, the client and admin pages fail.
 - **Local migrations:** Wrangler did not run on the owner's machine because its GLIBC is too old. The last three were applied to the SQLite file under `.wrangler/state` with Node's `node:sqlite`, then recorded in `d1_migrations`. Back up the file first.
 - **Local sign-in:** `npm run dev` accepts only Google sign-in on `http://localhost:5173`. To look at private pages without it, the earlier work served `dist/` from a small Node server with an in-memory database, a stub for `cloudflare:workers`, fake Meta replies and the test identity headers. It was kept in `/tmp/opencode/preview`, outside the repository, and may be gone.
 - **Builds:** several suites and that preview read `dist/`. Do not build while one of them is running.

@@ -14,6 +14,7 @@ const actions = z.discriminatedUnion("action", [
   z.object({ action: z.literal("restore"), client: uuid }).strict(),
   z.object({ action: z.literal("feature"), client: uuid, feature: z.enum(["tracking", "whatsapp", "calling"]), enabled: z.boolean() }).strict(),
   z.object({ action: z.literal("offerLimit"), client: uuid, limit: z.number().int("Enter a whole number.").min(1, "Enter 1 or more.").max(100000, "Enter 100,000 or less.") }).strict(),
+  z.object({ action: z.literal("subscriptionLock"), enabled: z.boolean() }).strict(),
 ]);
 
 export const GET = (request: Request) => endpoint(async () => {
@@ -29,6 +30,16 @@ export const POST = (request: Request) => endpoint(async () => {
   const db = database();
   const now = Date.now();
   if (data.action === "create") return reply(await createWorkspace(data, now), 201);
+  if (data.action === "subscriptionLock") {
+    await db.batch([
+      db.prepare(`INSERT INTO platform_settings(key,value,updated_at,updated_by) VALUES('subscription_lock',?,?,?)
+        ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at,updated_by=excluded.updated_by WHERE value!=excluded.value RETURNING key`)
+        .bind(data.enabled ? "on" : "off", now, owner.id),
+      db.prepare(`INSERT INTO workspace_activity(id,client_id,workspace_name,action,created_at) SELECT ?,'all','All workspaces',?,? WHERE changes()=1`)
+        .bind(crypto.randomUUID(), data.enabled ? "subscription_lock_on" : "subscription_lock_off", now),
+    ]);
+    return reply({ ok: true });
+  }
   if (data.action === "restore") {
     const [restored] = await db.batch([
       db.prepare("UPDATE clients SET active=1,archived_at=NULL WHERE id=? AND active=0 RETURNING id").bind(data.client),

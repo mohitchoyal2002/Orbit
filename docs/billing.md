@@ -31,7 +31,7 @@ The number of retries cannot be raised. NPCI allows one attempt and three retrie
 
 ## The lock
 
-A client cannot open the workspace without a subscription. The lock starts as soon as the Razorpay keys are set, because before that nobody could pay. `ORBIT_SUBSCRIPTION_LOCK=off` opens every workspace again, for example while Razorpay is down.
+A client cannot open the workspace without a subscription. The lock starts as soon as the Razorpay keys are set, because before that nobody could pay. The studio owner can turn it off and on with **Subscription lock** on the admin dashboard, for example while Razorpay is down. The choice is stored in `platform_settings`; without a row the lock is on.
 
 - A locked client sees only the subscription page. Workspace APIs answer 402.
 - The studio owner can open and use every workspace without a subscription, and does not get the daily prompt. Demo workspaces are never locked.
@@ -45,7 +45,7 @@ A client cannot open the workspace without a subscription. The lock starts as so
 3. Set `ORBIT_RAZORPAY_KEY_ID`, `ORBIT_RAZORPAY_KEY_SECRET` and `ORBIT_RAZORPAY_WEBHOOK_SECRET` in the Sites settings. With live keys, payment stays closed until the webhook secret (16 or more characters) is set.
 4. Subscribe once with a real UPI app, download the invoice, then cancel and refund it.
 
-Every existing client without a subscription is locked out from step 3. Tell them first, or set `ORBIT_SUBSCRIPTION_LOCK=off` in step 3 and remove it after step 4.
+Every existing client without a subscription is locked out from step 3. Tell them first, or turn **Subscription lock** off on the admin dashboard until step 4 is done.
 
 Not checked yet: a real webhook delivery, a failed renewal in Razorpay's own test mode, and any live payment. To test a failure, open an active test subscription in the Razorpay dashboard and use **Charge this now** as a failure four times.
 

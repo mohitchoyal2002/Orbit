@@ -106,6 +106,13 @@
       "when": 1798142350118,
       "tag": "0014_subscriptions",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "6",
+      "when": 1798144561607,
+      "tag": "0015_platform_settings",
+      "breakpoints": true
     }
   ]
 }

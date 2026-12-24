@@ -29,6 +29,8 @@ const labels: Record<string, string> = {
   subscription_started: "Subscription started",
   subscription_cancelled: "Subscription cancelled",
   subscription_failed: "Subscription stopped after failed payments",
+  subscription_lock_on: "Subscription lock turned on",
+  subscription_lock_off: "Subscription lock turned off",
   calling_enabled: "AI calling enabled",
   calling_disabled: "AI calling disabled",
   lead_received: "Lead captured",
@@ -156,16 +158,25 @@ export default function AdminDashboard({ navigation, clientHref }: { navigation:
     }
   }
 
-  function toggle(workspace: Workspace, feature: keyof typeof features, enabled: boolean) {
-    // The switch moves on the click. Saves run in order, and the last one reloads the real state.
+  // The switch moves on the click. Saves run in order, and the last one reloads the real state.
+  function save(show: (old: DashboardData) => DashboardData, payload: object, message: string) {
     loadNumber.current++;
     pendingSaves.current++;
-    setData(old => old && { ...old, workspaces: old.workspaces.map(item => item.id === workspace.id ? { ...item, [`${feature}_enabled`]: enabled ? 1 : 0 } : item) });
+    setData(old => old && show(old));
     saves.current = saves.current.then(async () => {
-      await mutate({ action: "feature", client: workspace.id, feature, enabled },
-        `${features[feature]} ${enabled ? "enabled" : "disabled"} for ${workspace.name}.`);
+      await mutate(payload, message);
       if (!--pendingSaves.current) await load();
     });
+  }
+
+  function toggle(workspace: Workspace, feature: keyof typeof features, enabled: boolean) {
+    save(old => ({ ...old, workspaces: old.workspaces.map(item => item.id === workspace.id ? { ...item, [`${feature}_enabled`]: enabled ? 1 : 0 } : item) }),
+      { action: "feature", client: workspace.id, feature, enabled }, `${features[feature]} ${enabled ? "enabled" : "disabled"} for ${workspace.name}.`);
+  }
+
+  function toggleLock(enabled: boolean) {
+    save(old => ({ ...old, subscriptions: old.subscriptions && { ...old.subscriptions, locked: enabled } }),
+      { action: "subscriptionLock", enabled }, enabled ? "Subscription lock is on." : "Subscription lock is off. Every client can open their workspace.");
   }
 
   const title = modal?.type === "create" ? "Create workspace" : modal?.type === "rename" ? "Edit workspace"
@@ -207,6 +218,12 @@ export default function AdminDashboard({ navigation, clientHref }: { navigation:
           <div><span>Subscribed clients <CreditCard size={19}/></span><strong>{data ? numbers.format(subscribed) : "—"}</strong><small>{data ? `Out of ${numbers.format(clients)} ${clients === 1 ? "client" : "clients"}` : "Loading clients"}</small></div>
           <div><span>Without a subscription <UserX size={19}/></span><strong>{data ? numbers.format(Math.max(0, clients - subscribed)) : "—"}</strong><small>Demo workspaces not counted</small></div>
           <div><span>Total revenue <IndianRupee size={19}/></span><strong>{data ? rupees.format(revenue) : "—"}</strong><small>{data && !data.subscriptions ? "Starts when online payment is connected" : data?.subscriptions?.test ? "Razorpay test mode, not real money" : "Collected from subscriptions"}</small></div>
+        </section>
+        <section className="admin-card admin-lock">
+          <div><h2 id="subscription-lock">Subscription lock</h2><p id="subscription-lock-text">{!data ? "Loading…" : !data.subscriptions ? "Starts when online payment is connected."
+            : data.subscriptions.locked ? "Clients without a subscription see only the Subscribe page. You and demo workspaces always have access."
+            : "Every client can open their workspace without a subscription."}</p></div>
+          <label className="admin-switch"><input type="checkbox" role="switch" aria-labelledby="subscription-lock" aria-describedby="subscription-lock-text" checked={!!data?.subscriptions?.locked} disabled={!data?.subscriptions} onChange={e => toggleLock(e.target.checked)}/><span>{data?.subscriptions?.locked ? "On" : "Off"}</span></label>
         </section>
         <div className="admin-overview">
           <section className="admin-card">

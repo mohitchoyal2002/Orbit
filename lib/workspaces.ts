@@ -2,7 +2,7 @@ import { database } from "@/db/connection";
 import { hashValue } from "@/lib/enquiries";
 import { HttpError } from "@/lib/operations-access";
 import { workflowTemplates } from "@/lib/operations-shared";
-import { billingSetup, subscribedSql } from "@/lib/subscription-access";
+import { billingSetup, lockOffSql, subscribedSql } from "@/lib/subscription-access";
 
 const DAY = 86400000;
 const IST = 19800000;
@@ -22,7 +22,7 @@ export type DashboardData = {
   archivedWorkspaces: { id: string; name: string; archived_at: number | null }[];
   totals: { workspaces: number; tracking: number; whatsapp: number; calling: number; enquiries: number };
   // Absent until billing is connected. Revenue is in rupees, after refunds. `test` means Razorpay test mode.
-  subscriptions?: { subscribed: number; revenue: number; test: boolean };
+  subscriptions?: { subscribed: number; revenue: number; test: boolean; locked: boolean };
   pageViews: number;
   activeVisitors: number;
   traffic: { date: string; views: number }[];
@@ -88,15 +88,15 @@ export async function workspaceDashboard(selected: string | null, now = Date.now
       ) ORDER BY created_at DESC,id DESC LIMIT 20`).bind(...scope, ...scope, ...scope).all<DashboardData["activity"][number]>(),
     billing.ready ? db.prepare(`SELECT (SELECT COUNT(*) FROM clients c LEFT JOIN coaching_settings d ON d.client_id=c.id
       WHERE c.active=1 AND COALESCE(d.is_demo,0)=0 AND ${subscribedSql("c.id", now)}) AS subscribed,
-      (SELECT COALESCE(SUM(amount-refunded),0) FROM subscription_payments WHERE live=?) AS paise`).bind(+billing.live)
-      .first<{ subscribed: number; paise: number }>() : null,
+      (SELECT COALESCE(SUM(amount-refunded),0) FROM subscription_payments WHERE live=?) AS paise,NOT ${lockOffSql} AS locked`).bind(+billing.live)
+      .first<{ subscribed: number; paise: number; locked: number }>() : null,
   ]);
   const chart = dates.map(date => ({ date, views: history.results.find(row => row.date === date)?.views ?? 0 }));
   return {
     workspaces: workspaces.results,
     archivedWorkspaces: archivedWorkspaces.results,
     totals: totals ?? { workspaces: 0, tracking: 0, whatsapp: 0, calling: 0, enquiries: 0 },
-    subscriptions: subscriptions ? { subscribed: subscriptions.subscribed, revenue: subscriptions.paise / 100, test: !billing.live } : undefined,
+    subscriptions: subscriptions ? { subscribed: subscriptions.subscribed, revenue: subscriptions.paise / 100, test: !billing.live, locked: !!subscriptions.locked } : undefined,
     pageViews: chart[6].views,
     activeVisitors: active?.total ?? 0,
     traffic: chart,

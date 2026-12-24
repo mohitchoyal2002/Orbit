@@ -13,8 +13,8 @@ export function billingSetup() {
   return { ready, live, keyId, secret, webhookSecret };
 }
 
-// Clients need a subscription as soon as they can pay for one. "off" opens every workspace, for example while Razorpay is down.
-export const subscriptionLockOn = () => billingSetup().ready && runtimeConfig().ORBIT_SUBSCRIPTION_LOCK?.trim() !== "off";
+// The studio owner can turn the lock off on the admin dashboard. Without a saved choice it is on.
+export const lockOffSql = "EXISTS(SELECT 1 FROM platform_settings WHERE key='subscription_lock' AND value='off')";
 
 // Used with `subscriptions sub`. A payment that has not arrived yet keeps the workspace open for a few more days.
 export const subscriptionOpenSql = (now = Date.now()) => `(COALESCE(sub.paid_until,0)>${now} OR (sub.status IN ('authenticated','active') AND COALESCE(sub.paid_until,sub.created_at)>${now - GRACE})
@@ -24,13 +24,13 @@ export const subscriptionOpenSql = (now = Date.now()) => `(COALESCE(sub.paid_unt
 export const subscribedSql = (client: string, now = Date.now()) =>
   `EXISTS(SELECT 1 FROM subscriptions sub WHERE sub.client_id=${client} AND sub.live=${+billingSetup().live} AND ${subscriptionOpenSql(now)})`;
 
-// True for every workspace while the lock is off. Demo workspaces are never locked.
+// True for every workspace while the lock is off or nobody can pay yet. Demo workspaces are never locked.
 export function workspaceOpenSql(client: string, now = Date.now()) {
-  if (!subscriptionLockOn()) return "(1=1)";
-  return `(${subscribedSql(client, now)} OR EXISTS(SELECT 1 FROM coaching_settings demo WHERE demo.client_id=${client} AND demo.is_demo=1))`;
+  if (!billingSetup().ready) return "(1=1)";
+  return `(${lockOffSql} OR ${subscribedSql(client, now)} OR EXISTS(SELECT 1 FROM coaching_settings demo WHERE demo.client_id=${client} AND demo.is_demo=1))`;
 }
 
 export async function workspaceLocked(clientId: string) {
-  if (!subscriptionLockOn()) return false;
+  if (!billingSetup().ready) return false;
   return !await database().prepare(`SELECT c.id FROM clients c WHERE c.id=? AND ${workspaceOpenSql("c.id")}`).bind(clientId).first();
 }

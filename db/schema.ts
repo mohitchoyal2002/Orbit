@@ -36,6 +36,11 @@ export const workspaceActivity = sqliteTable("workspace_activity", {
   workspaceName: text("workspace_name").notNull(), action: text("action").notNull(),
   createdAt: integer("created_at").notNull(),
 }, t => [index("idx_workspace_activity_created").on(t.createdAt), index("idx_workspace_activity_client_created").on(t.clientId,t.createdAt)]);
+// Choices the studio owner makes for the whole platform. A missing row means the default.
+export const platformSettings = sqliteTable("platform_settings", {
+  key: text("key").primaryKey(), value: text("value").notNull(),
+  updatedAt: integer("updated_at").notNull(), updatedBy: text("updated_by").notNull(),
+});
 // One row per Razorpay subscription. `live` is 0 for Razorpay test mode, which never counts once live keys are set.
 export const subscriptions = sqliteTable("subscriptions", {
   id: text("id").primaryKey(), clientId: text("client_id").notNull().references(() => clients.id),

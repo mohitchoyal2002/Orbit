@@ -24,7 +24,7 @@ const db = { prepare, async batch(statements) {
   catch (err) { sqlite.exec('ROLLBACK'); throw err; }
 } };
 const keySecret = 'key-secret-for-tests-only', hookSecret = 'webhook-secret-for-tests-only';
-const testKeys = { ORBIT_RAZORPAY_KEY_ID: 'rzp_test_FakeKey000001', ORBIT_RAZORPAY_KEY_SECRET: keySecret, ORBIT_RAZORPAY_WEBHOOK_SECRET: hookSecret, ORBIT_SUBSCRIPTION_LOCK: '' };
+const testKeys = { ORBIT_RAZORPAY_KEY_ID: 'rzp_test_FakeKey000001', ORBIT_RAZORPAY_KEY_SECRET: keySecret, ORBIT_RAZORPAY_WEBHOOK_SECRET: hookSecret };
 const env = globalThis.__billingEnv = { DB: db, ORBIT_ADMIN_EMAIL: 'owner@example.test', ...testKeys };
 globalThis.__billingHeaders = new Headers();
 const built = await build({
@@ -92,7 +92,7 @@ const proof = (client, id, payment = 'pay_First', secret = keySecret) => ({ acti
 const age = (ms = DAY) => sqlite.prepare('UPDATE subscriptions SET synced_at=synced_at-?').run(ms);
 
 function reset() {
-  for (const table of ['subscription_payments', 'subscriptions', 'voice_attempts', 'voice_calls', 'voice_settings', 'widget_sites', 'feature_requests', 'coaching_settings', 'workspace_activity', 'leads', 'memberships', 'clients', 'rate_limits']) sqlite.exec(`DELETE FROM ${table}`);
+  for (const table of ['platform_settings', 'subscription_payments', 'subscriptions', 'voice_attempts', 'voice_calls', 'voice_settings', 'widget_sites', 'feature_requests', 'coaching_settings', 'workspace_activity', 'leads', 'memberships', 'clients', 'rate_limits']) sqlite.exec(`DELETE FROM ${table}`);
   Object.assign(env, testKeys);
   Object.assign(razorpay, { calls: [], plans: [], subscriptions: new Map(), invoices: new Map(), down: false, refuseCancel: false });
   auth();
@@ -289,7 +289,6 @@ test('client subscriptions with UPI Autopay', async t => {
     sqlite.prepare("INSERT INTO coaching_settings(client_id,is_demo,created_at) VALUES(?,1,1)").run(demo);
     // Nobody is locked out while payment is closed, because nobody could pay.
     env.ORBIT_RAZORPAY_KEY_ID = ''; await ok(await read(operations, client)); env.ORBIT_RAZORPAY_KEY_ID = testKeys.ORBIT_RAZORPAY_KEY_ID;
-    env.ORBIT_SUBSCRIPTION_LOCK = 'off'; await ok(await read(operations, client)); env.ORBIT_SUBSCRIPTION_LOCK = '';
     const site = crypto.randomUUID();
     sqlite.prepare('UPDATE clients SET tracking_enabled=1,whatsapp_enabled=1').run();
     sqlite.prepare("INSERT INTO voice_settings(client_id,admin_enabled,updated_at,updated_by) VALUES(?,1,1,'x')").run(client);
@@ -327,6 +326,22 @@ test('client subscriptions with UPI Autopay', async t => {
     env.ORBIT_RAZORPAY_KEY_ID = ''; await ok(await read(operations, client));
   });
 
+  await t.test('only the studio owner can turn the lock off and on again', async () => {
+    reset(); const client = workspace();
+    const lock = enabled => call(admin, { action: 'subscriptionLock', enabled });
+    const saved = async () => (await ok(await admin.GET(new Request(`${origin}/api/admin`)))).subscriptions.locked;
+    assert.equal((await lock(false)).status, 403);
+    auth(null); assert.equal((await lock(false)).status, 401);
+    owner(); assert.equal((await lock('off')).status, 400); assert.equal(await saved(), true);
+    await ok(await lock(false)); await ok(await lock(false)); assert.equal(await saved(), false);
+    auth(); await ok(await read(operations, client)); assert.equal((await pages.openWorkspace('/portal', client)).workspace.locked, 0);
+    owner(); await ok(await lock(true)); assert.equal(await saved(), true);
+    auth(); assert.equal((await read(operations, client)).status, 402);
+    await assert.rejects(pages.openWorkspace('/portal', client), error => error.to === `/subscription?client=${client}`);
+    assert.deepEqual(sqlite.prepare("SELECT action,workspace_name FROM workspace_activity ORDER BY created_at,rowid").all().map(row => ({ ...row })),
+      ['off', 'on'].map(value => ({ action: `subscription_lock_${value}`, workspace_name: 'All workspaces' })));
+  });
+
   await t.test('a locked workspace places no automatic calls, and they continue after payment', async () => {
     reset(); const client = workspace(), now = Date.now();
     sqlite.prepare("INSERT INTO voice_settings(client_id,admin_enabled,client_enabled,test_mode,business_context,role_context,start_hour,end_hour,updated_at,updated_by) VALUES(?,1,1,0,'A business used only for this test.','Follow up on the enquiry.',0,24,?,'x')").run(client, now);
@@ -349,12 +364,12 @@ test('client subscriptions with UPI Autopay', async t => {
     reset(); const client = workspace(); workspace('admin', 'Unpaid'); await subscribe(client);
     owner();
     const totals = async () => (await ok(await admin.GET(new Request(`${origin}/api/admin`)))).subscriptions;
-    assert.deepEqual(await totals(), { subscribed: 1, revenue: 2999, test: true });
+    assert.deepEqual(await totals(), { subscribed: 1, revenue: 2999, test: true, locked: true });
     await ok(await event('refund.processed', null, { payment: { id: 'pay_First', amount_refunded: 99900 } }));
     await ok(await event('refund.processed', null, { payment: { id: 'pay_First', amount_refunded: 50000 } }));
     assert.equal((await totals()).revenue, 2000);
     env.ORBIT_RAZORPAY_KEY_ID = 'rzp_live_FakeKey000001';
-    assert.deepEqual(await totals(), { subscribed: 0, revenue: 0, test: false });
+    assert.deepEqual(await totals(), { subscribed: 0, revenue: 0, test: false, locked: true });
     auth(); assert.equal((await state(client)).open, false);
     env.ORBIT_RAZORPAY_KEY_ID = ''; owner(); assert.equal(await totals(), undefined);
   });
