@@ -1,6 +1,6 @@
 # Repository Guidelines
 
-OrbitFlow is a Next.js 16 App Router app built with Vinext/Vite (not `next dev` or `next build`) for Cloudflare Workers, hosted on Sites. Read `docs/PROJECT-CONTEXT.md` for product rules and `docs/` for feature details. Where docs and code disagree, trust the code, except that the security and consent rules in the docs are mandatory.
+OrbitFlow is a Next.js 16 App Router app built with Vinext/Vite (not `next dev` or `next build`) for Cloudflare Workers, hosted on Sites. Start with `docs/HANDOFF.md` for the current state, decisions and next steps. Read `docs/PROJECT-CONTEXT.md` for product rules and `docs/` for feature details. Where docs and code disagree, trust the code, except that the security and consent rules in the docs are mandatory.
 
 ## Commands
 
@@ -36,6 +36,7 @@ OrbitFlow is a Next.js 16 App Router app built with Vinext/Vite (not `next dev` 
 - Under `npm run dev`, ChatGPT identity headers are ignored. Local sign-in needs Google OAuth credentials and exactly `http://localhost:5173`.
 - Keep the `project_id` in `.openai/hosting.json`; never create a replacement Site. Pushing to GitHub does not deploy.
 - Analytics, WhatsApp and AI-call consent are separate; never infer one from another. Never automatically retry a `needs_review` call or message, because it may already have been delivered.
+- The client menu has only Enquiry inbox, WhatsApp, AI tracking and AI calling, each shown when it is on for the workspace. The owner removed Admissions, Team, Operations (`/portal/advanced`) and CSV campaigns; never bring them back, even when merging older work, unless the owner asks.
 - Do not invent clients, prices, results or guarantees in public copy. Label simulated examples.
 - `components/ui/` and `hooks/use-mobile.ts` are vendored from shadcn. Avoid restyling or lint-fixing them.
 - `public/widget/v1.js` is a hand-written script embedded on customer sites. Keep it backward compatible.

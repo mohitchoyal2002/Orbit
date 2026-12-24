@@ -4,13 +4,11 @@ import { database } from "@/db/connection";
 import { hashValue } from "@/lib/enquiries";
 import { body, clientAccess, endpoint, HttpError, identity, listActiveWorkspaces, monthBounds, ownerAccess, reply, workspaceRoles } from "@/lib/operations-access";
 import { addLead, connectionStatus, leadInput, processJobs, queueJob, reportMetrics, saveReport } from "@/lib/workflow-engine";
-import { ensurePrideWorkspace } from "@/lib/pride";
-import { leadStatuses, onboardingItems, requestCategories, workflowTemplates } from "@/lib/operations-shared";
+import { leadStatuses, onboardingItems, requestCategories } from "@/lib/operations-shared";
 
 export const GET = (request:Request) => endpoint(async()=>{
   const user=await identity(),db=database(),url=new URL(request.url),clientId=url.searchParams.get("client");
   if(!clientId){
-    if(user.owner)await ensurePrideWorkspace();
     const clients=await listActiveWorkspaces(user);
     const demand=user.owner?await db.prepare("SELECT category, COUNT(DISTINCT client_id) AS clients, COUNT(*) AS requests FROM feature_requests GROUP BY category ORDER BY clients DESC, requests DESC").all():null;
     return reply({owner:user.owner,clients,demand:demand?.results||[]});

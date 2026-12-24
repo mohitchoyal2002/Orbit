@@ -2,10 +2,12 @@ import { z } from "zod";
 import { database } from "@/db/connection";
 import { body,clientAccess,endpoint,HttpError,reply } from "@/lib/operations-access";
 import { importCampaign,setCampaignStatus } from "@/lib/voice-campaigns";
+import { getVoiceSettings } from "@/lib/voice";
 import { parseVoiceCsv } from "@/lib/voice-csv";
 
 export const GET=(request:Request)=>endpoint(async()=>{
   const url=new URL(request.url),client=url.searchParams.get("client")||"",access=await clientAccess(client),db=database();
+  if (!access.user.owner && !(await getVoiceSettings(client)).admin_enabled) throw new HttpError(403,"AI calling is disabled for this workspace.");
   const id=url.searchParams.get("campaign"),page=Number(url.searchParams.get("page")||0);
   if(!Number.isInteger(page)||page<0||page>10)throw new HttpError(400,"Invalid contact page.");
   const campaigns=await db.prepare(`SELECT c.id,c.name,c.status,c.created_at,COUNT(x.id) AS contacts,
@@ -28,6 +30,7 @@ const schema=z.discriminatedUnion("action",[
 ]);
 export const POST=(request:Request)=>endpoint(async()=>{
   const data=await body(request,schema,650000),access=await clientAccess(data.client,"operate");
+  if (!(await getVoiceSettings(data.client)).admin_enabled) throw new HttpError(403,"AI calling is disabled for this workspace.");
   if(data.action==="preview"){
     try{return reply(parseVoiceCsv(data.csv));}catch(error){throw new HttpError(400,error instanceof Error?error.message:"Invalid CSV.");}
   }

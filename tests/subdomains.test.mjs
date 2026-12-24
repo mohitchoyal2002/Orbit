@@ -94,12 +94,28 @@ test('the app root renders the client dashboard without a marketing hero', async
   assert.match(html, /<strong>Client portal<\/strong>/);
   assert.match(html, /<span>Enquiry inbox<\/span>/);
   assert.doesNotMatch(html, /class="admin-layout"/);
-  // Retain access to the legacy operational tools on the merged production site.
-  assert.match(html, /href="\/portal\/advanced"/);
-  assert.match(html, /href="\/coaching"/);
   assert.match(html, /href="\/logout"/);
   assert.doesNotMatch(html, /id="hero-title"/);
   privateResponse(response);
+});
+
+test('the client menu shows only the tabs the owner approved, and the removed pages stay removed', async () => {
+  // The owner removed Admissions, Team, Operations and CSV campaigns twice. Ask before adding a tab here.
+  const approved = ['Enquiry inbox', 'WhatsApp', 'AI tracking', 'AI calling'];
+  const owner = { 'oai-authenticated-user-email': 'owner@example.test', 'oai-authenticated-user-id': 'owner-id' };
+  for (const identity of [client, owner]) {
+    for (const path of ['/', '/whatsapp', '/tracking', '/calling', '/subscription']) {
+      const html = await (await request('app.orbitflow.work', path, identity)).text();
+      const menu = html.match(/<nav class="workspace-tabs"[\s\S]*?<\/nav>/)?.[0] || '';
+      const tabs = [...menu.matchAll(/<span>([^<]+)<\/span>/g)].map(([, title]) => title);
+      if (path === '/') assert.ok(tabs.includes('Enquiry inbox'));
+      assert.deepEqual(tabs.filter(title => !approved.includes(title)), [], `${path} shows an unapproved tab`);
+      assert.doesNotMatch(html, />CSV campaigns</);
+    }
+    for (const path of ['/team', '/portal/advanced']) {
+      assert.equal((await request('app.orbitflow.work', path, identity)).status, 404, `${path} should not exist`);
+    }
+  }
 });
 
 test('signed-in users without an active workspace see onboarding and access help', async () => {

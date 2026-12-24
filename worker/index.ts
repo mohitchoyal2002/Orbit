@@ -67,7 +67,7 @@ const worker = {
     response.headers.set("Referrer-Policy", url.pathname.startsWith("/api/auth/")||url.pathname.startsWith("/api/voice/") ? "no-referrer" : "strict-origin-when-cross-origin");
     response.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
     response.headers.set("Content-Security-Policy", "object-src 'none'; base-uri 'self'; form-action 'self'");
-    if (surfaceForHostname(url.hostname) !== "marketing" || url.pathname.startsWith("/studio") || url.pathname.startsWith("/portal") || url.pathname.startsWith("/coaching") || url.pathname.startsWith("/api/") || ["/login", "/logout", "/tracking", "/widget-demo", "/signed-out", "/calling", "/team", "/subscription", "/whatsapp"].includes(url.pathname)) {
+    if (surfaceForHostname(url.hostname) !== "marketing" || url.pathname.startsWith("/studio") || url.pathname.startsWith("/portal") || url.pathname.startsWith("/coaching") || url.pathname.startsWith("/api/") || ["/login", "/logout", "/tracking", "/widget-demo", "/signed-out", "/calling", "/subscription", "/whatsapp"].includes(url.pathname)) {
       response.headers.set("Cache-Control", "private, no-store");
       response.headers.set("X-Robots-Tag", "noindex, nofollow");
     }

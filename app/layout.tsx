@@ -4,7 +4,6 @@ import "./refinement.css";
 import "./experience.css";
 import "./glass.css";
 import "./motion.css";
-import "./pride-ecotech/solar.css";
 import "./workspace.css";
 import { ExperienceProvider } from "@/components/experience-provider";
 

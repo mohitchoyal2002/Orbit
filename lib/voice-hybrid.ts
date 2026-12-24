@@ -51,14 +51,14 @@ export async function checkHybridConnection(connector: HybridConnector) {
 }
 
 export async function placeHybridCall(connector: HybridConnector, settings: VoiceSettings,
-  lead: { name: string; brief: string; phone: string }, businessName: string,
+  lead: { name: string; brief: string; phone: string; campaign?: boolean }, businessName: string,
   callback: string, attemptId: string, transport: typeof fetch) {
   const variables = voiceVariables(settings, lead, businessName);
   const response = await gatewayRequest(connector, "/calls", transport, {
     attemptId, callback, variables, phone: lead.phone, callerId: connector.agentPhoneNumber,
-    greeting: settings.language === "Hindi"
+    greeting: !lead.campaign && settings.language === "Hindi"
       ? `नमस्ते! मैं ${variables.business_name} की एआई कॉलिंग असिस्टेंट हूँ। आपकी पूछताछ के बारे में कॉल है। फ़ॉलो-अप के लिए बातचीत के लिखित नोट्स रखे जाएँगे। क्या अभी बात करना ठीक रहेगा?`
-      : openingLine(variables.business_name, settings.language),
+      : openingLine(variables.business_name, settings.language, lead.campaign),
   });
   if (!response.ok) {
     throw new CallProviderError(`hybrid_gateway_${response.status}`,

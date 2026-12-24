@@ -1,6 +1,6 @@
 # Coaching admissions demo
 
-Implementation: 9 September 2026. Route: `/coaching`, linked from the client workspace.
+Implementation: 9 September 2026. Route: `/coaching`. The client menu does not link to it.
 
 Programmer’s Point is a **prospective client**. The preset is an independent OrbitFlow demonstration, not an authorized integration with the institute. The preset never sends WhatsApp messages or exports contacts to HubSpot, even if provider credentials are accidentally configured for it.
 

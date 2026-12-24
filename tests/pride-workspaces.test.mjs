@@ -172,6 +172,20 @@ test('Pride onboarding, workspace roles, anonymous counters and CSV calling', as
     // Simulate an interruption after the lead committed but before its form receipt.
     sql.exec('DELETE FROM widget_submissions'); assert.equal((await post(publicSite, data)).status, 201); assert.equal(count('leads'), 1); assert.equal(count('widget_submissions'), 1);
   });
+  await t.test('workspace feature switches apply to Pride tracking and calling campaigns', async () => {
+    reset(); const c = await onboard();
+    await member(c, 'operator@example.test', 'operator');
+    sql.prepare('UPDATE clients SET tracking_enabled=0 WHERE id=?').run(c);
+    sql.prepare('UPDATE voice_settings SET admin_enabled=0 WHERE client_id=?').run(c);
+    const response = await post(publicSite, { action: 'metric', event: 'page_view' });
+    assert.equal(response.status, 200);
+    assert.equal(count('anonymous_metrics'), 0);
+    auth('operator@example.test', 'operator');
+    assert.equal((await get(tracking, '?site=' + pride.PRIDE_SITE)).status, 403);
+    assert.equal((await get(campaigns, '?client=' + c)).status, 403);
+    assert.equal((await post(campaigns, { action: 'preview', client: c, csv: csvFile([{ phone: '+447700900001' }]) })).status, 403);
+    assert.equal(count('voice_campaigns'), 0);
+  });
   await t.test('anonymous metrics reject arbitrary data and never create a visitor or link to an enquiry', async () => {
     reset(); const c = await onboard();
     assert.equal((await post(publicSite, { action: 'metric', event: 'page_view' })).status, 200);

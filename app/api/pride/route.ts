@@ -14,6 +14,9 @@ const schema=z.discriminatedUnion("action",[
 
 export const POST=(request:Request)=>endpoint(async()=>{
   const data=await body(request,schema,12000),db=database(),now=Date.now();await ensurePrideWorkspace();
+  const workspace = await db.prepare("SELECT active,tracking_enabled FROM clients WHERE id=?")
+    .bind(PRIDE_CLIENT).first<{active:number;tracking_enabled:number}>();
+  if (!workspace?.active) throw new HttpError(404,"This workspace is unavailable.");
   // Temporary abuse control is separate from analytics. No network address is
   // retained in the anonymous metrics table or linked to submitted contacts.
   const salt=runtimeConfig().ORBIT_RATE_LIMIT_SALT;if(!salt)throw new HttpError(503,"Enquiries are temporarily unavailable.");
@@ -22,7 +25,7 @@ export const POST=(request:Request)=>endpoint(async()=>{
   if((limit?.hits||0)>120)throw new HttpError(429,"Please wait before trying again.");
   await db.prepare("DELETE FROM rate_limits WHERE expires_at<? AND key LIKE 'pride-limit:%'").bind(now).run();
   if(data.action==="metric"){
-    if(request.headers.get("sec-gpc")==="1"||request.headers.get("dnt")==="1")return reply({ok:true});
+    if(!workspace.tracking_enabled||request.headers.get("sec-gpc")==="1"||request.headers.get("dnt")==="1")return reply({ok:true});
     await db.prepare("INSERT INTO anonymous_metrics(client_id,day,event,count) VALUES(?,?,?,1) ON CONFLICT(client_id,day,event) DO UPDATE SET count=count+1").bind(PRIDE_CLIENT,new Date(now).toISOString().slice(0,10),data.event).run();
     await db.prepare("DELETE FROM anonymous_metrics WHERE client_id=? AND day<?").bind(PRIDE_CLIENT,new Date(now-90*86400000).toISOString().slice(0,10)).run();
     return reply({ok:true});

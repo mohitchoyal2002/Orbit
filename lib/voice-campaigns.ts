@@ -3,7 +3,7 @@ import { hashValue } from "./enquiries";
 import { HttpError } from "./operations-access";
 import { parseVoiceCsv } from "./voice-csv";
 import { getVoiceSettings,isDemoClient } from "./voice";
-import { voiceConnector } from "./voice-sarvam";
+import { resolveVoiceConnector } from "./voice-hybrid";
 import { nextCallTime } from "./voice-shared";
 
 export async function importCampaign(client:string,id:string,name:string,csv:string,actor:string,now=Date.now()){
@@ -49,7 +49,7 @@ export async function setCampaignStatus(client:string,id:string,running:boolean,
   if(!campaign)throw new HttpError(404,"Campaign unavailable.");
   if(campaign.status==="importing")throw new HttpError(409,"Finish importing this file before starting calls.");
   const cfg=await getVoiceSettings(client);
-  if(running&&(!cfg.admin_enabled||!cfg.client_enabled||cfg.test_mode||!voiceConnector(client)||await isDemoClient(client)||!cfg.business_context||!cfg.role_context))throw new HttpError(409,"Complete the calling connection and enable calling before starting this campaign.");
+  if(running&&(!cfg.admin_enabled||!cfg.client_enabled||cfg.test_mode||!resolveVoiceConnector(client,cfg.language)||await isDemoClient(client)||!cfg.business_context||!cfg.role_context))throw new HttpError(409,"Complete the calling connection and enable calling before starting this campaign.");
   if(running){
     await db.batch([
       db.prepare(`INSERT INTO voice_calls(id,client_id,lead_id,phone,campaign_id,status,next_at,expires_at,created_at,updated_at)

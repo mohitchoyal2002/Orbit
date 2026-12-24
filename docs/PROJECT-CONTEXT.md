@@ -1,6 +1,6 @@
 # OrbitFlow project context
 
-Last updated: 23 September 2026
+Last updated: 23 September 2026. For the current state, decisions and next steps, start with `docs/HANDOFF.md`.
 
 This document is the durable engineering handoff for OrbitFlow. It summarizes the product requirements, decisions, implementation, deployment shape, known issues and next work from the project conversation.
 

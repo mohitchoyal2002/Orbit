@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { getChatGPTUser } from "./chatgpt-auth";
 import { googleUser } from "@/lib/google-auth";
 import { signInPath } from "@/lib/auth-paths";
-import { runtimeConfig } from "@/db/connection";
+import { isStudioOwnerEmail } from "@/lib/admin";
 import { SITE_HOST_HEADER } from "@/lib/site-domains";
 export { signInPath } from "@/lib/auth-paths";
 export async function getUser() {
@@ -16,7 +16,7 @@ export async function getUser() {
 }
 export async function requireUser(returnTo:string) {
   const user=await getUser();if(user?.id){
-    if((await headers()).get(SITE_HOST_HEADER)==="admin.orbitflow.work"&&user.email?.toLowerCase()!==runtimeConfig().ORBIT_ADMIN_EMAIL?.toLowerCase())redirect("https://app.orbitflow.work/");
+    if((await headers()).get(SITE_HOST_HEADER)==="admin.orbitflow.work"&&!isStudioOwnerEmail(user.email))redirect("https://app.orbitflow.work/");
     return user;
   }redirect(signInPath(returnTo));
 }

@@ -21,8 +21,10 @@ export async function endpoint(fn: () => Promise<Response>) {
 export async function identity() {
   const user = await getUser();
   if (!user?.id || !user.email) throw new HttpError(401,"Sign in to OrbitFlow to continue.");
-  const owner=isStudioOwnerEmail(user.email);
-  if((await headers()).get(SITE_HOST_HEADER)==="admin.orbitflow.work"&&!owner)throw new HttpError(403,"Administration is private. Open app.orbitflow.work for your client workspace.");
+  const owner = isStudioOwnerEmail(user.email);
+  if ((await headers()).get(SITE_HOST_HEADER) === "admin.orbitflow.work" && !owner) {
+    throw new HttpError(403,"Administration is private. Open app.orbitflow.work for your client workspace.");
+  }
   return {...user,id:user.id,email:user.email.toLowerCase(),owner};
 }
 export async function ownerAccess() {

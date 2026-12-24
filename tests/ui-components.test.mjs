@@ -97,3 +97,12 @@ test('Pride solar page keeps enquiry controls and all story chapters readable wi
   assert.match(html, /pride-ecotech\/privacy/);
   assert.match(html, /solar-static-chapters/);
 });
+
+test('the client menu has exactly the approved tabs when every feature is on', async () => {
+  const { default: WorkspaceNav } = await vite.ssrLoadModule('/components/workspace-nav.tsx');
+  const props = { active: 'operations', websiteHref: '/', portalHref: '/portal', clientId: 'sample', tracking: true, whatsapp: true, calling: true, subscribed: true };
+  for (const owner of [true, false]) {
+    const menu = renderToStaticMarkup(React.createElement(WorkspaceNav, { ...props, owner })).match(/<nav[\s\S]*?<\/nav>/)[0];
+    assert.deepEqual([...menu.matchAll(/<span>([^<]+)<\/span>/g)].map(([, title]) => title), ['Enquiry inbox', 'WhatsApp', 'AI tracking', 'AI calling']);
+  }
+});

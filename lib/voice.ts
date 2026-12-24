@@ -130,9 +130,10 @@ export async function processVoiceCalls(client?:string,transport:typeof fetch=fe
     if(!current){await db.batch([db.prepare("UPDATE voice_calls SET status='cancelled',error_code='settings_changed',updated_at=? WHERE id=? AND active_attempt_id=? AND status='dispatching'").bind(now,call.id,attempt),db.prepare("UPDATE voice_attempts SET status='cancelled',finished_at=? WHERE id=?").bind(now,attempt)]);continue;}
     const callback=`https://www.orbitflow.work/api/voice/webhook/${attempt}?token=${encodeURIComponent(token)}`;
     try {
+      const contact = {...lead!,campaign:!!call.campaign_id};
       const providerId=connector.provider==="hybrid"
-        ? await placeHybridCall(connector,cfg,lead!,company!.name,callback,attempt,transport)
-        : await placeSarvamCall(connector,cfg,{...lead!,campaign:!!call.campaign_id},company!.name,callback,attempt,transport);
+        ? await placeHybridCall(connector,cfg,contact,company!.name,callback,attempt,transport)
+        : await placeSarvamCall(connector,cfg,contact,company!.name,callback,attempt,transport);
       // A fast completion webhook may arrive before the outbound HTTP response.
       await db.batch([
         db.prepare("UPDATE voice_attempts SET provider_id=?,status=CASE WHEN status='dispatching' THEN 'awaiting_result' ELSE status END WHERE id=? AND (provider_id IS NULL OR provider_id=?)").bind(providerId,attempt,providerId),
