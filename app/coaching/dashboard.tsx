@@ -62,7 +62,7 @@ export default function CoachingDashboard({navigation,workspaces}:{navigation:Si
   const messageAllowed=!!s&&!s.opted_out_at&&(asStudent&&data?.demo||s.last_inbound_at&&Date.now()-s.last_inbound_at<86400000);
   const workspace=workspaces.find(w=>w.id===client);
   return <main className="ca-page">
-    <WorkspaceNav active="admissions" owner={owner} websiteHref={navigation.websiteHref} portalHref={navigation.portalHref} studioHref={navigation.studioHref} clientId={client || undefined} tracking={!!workspace?.tracking_enabled} whatsapp={!!workspace?.whatsapp_enabled} calling={!!workspace?.calling_enabled}/>
+    <WorkspaceNav active="admissions" owner={owner} websiteHref={navigation.websiteHref} portalHref={navigation.portalHref} studioHref={navigation.studioHref} clientId={client || undefined} tracking={!!workspace?.tracking_enabled} whatsapp={!!workspace?.whatsapp_enabled} calling={!!workspace?.calling_enabled} subscribed={!workspace||!!workspace.subscribed}/>
     <div className="ca-title"><div><p className="ca-eyebrow">COACHING OPERATIONS</p><h1>Admissions.</h1><p className="workspace-description">Conversations, demo classes and student follow-ups.</p></div><div className="ca-actions">{owner&&<Button variant="outline" disabled={busy} onClick={()=>void openDemo()}>Open prospect demo</Button>}{data&&<Button onClick={()=>openModal("lead")} disabled={busy}><Plus size={17}/>Add enquiry</Button>}</div></div>
     {error&&<div className="ca-error" role="alert">{error}<Button variant="outline" size="sm" onClick={()=>{setError("");void (client?load():loadDirectory())}}>Retry</Button></div>}
     {notice&&<p className="ca-notice" role="status"><Check size={16}/>{notice}</p>}

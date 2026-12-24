@@ -99,6 +99,13 @@
       "when": 1798055778586,
       "tag": "0013_whatsapp_offer_limit",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1798142350118,
+      "tag": "0014_subscriptions",
+      "breakpoints": true
     }
   ]
 }

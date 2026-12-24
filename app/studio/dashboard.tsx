@@ -26,6 +26,9 @@ const labels: Record<string, string> = {
   whatsapp_enabled: "WhatsApp marketing enabled",
   whatsapp_disabled: "WhatsApp marketing disabled",
   whatsapp_offers_changed: "WhatsApp offer limit changed",
+  subscription_started: "Subscription started",
+  subscription_cancelled: "Subscription cancelled",
+  subscription_failed: "Subscription stopped after failed payments",
   calling_enabled: "AI calling enabled",
   calling_disabled: "AI calling disabled",
   lead_received: "Lead captured",
@@ -203,7 +206,7 @@ export default function AdminDashboard({ navigation, clientHref }: { navigation:
         <section className="admin-stats admin-subscriptions" aria-label="Subscriptions">
           <div><span>Subscribed clients <CreditCard size={19}/></span><strong>{data ? numbers.format(subscribed) : "—"}</strong><small>{data ? `Out of ${numbers.format(clients)} ${clients === 1 ? "client" : "clients"}` : "Loading clients"}</small></div>
           <div><span>Without a subscription <UserX size={19}/></span><strong>{data ? numbers.format(Math.max(0, clients - subscribed)) : "—"}</strong><small>Demo workspaces not counted</small></div>
-          <div><span>Total revenue <IndianRupee size={19}/></span><strong>{data ? rupees.format(revenue) : "—"}</strong><small>{data && !data.subscriptions ? "Starts when online payment is connected" : "Collected from subscriptions"}</small></div>
+          <div><span>Total revenue <IndianRupee size={19}/></span><strong>{data ? rupees.format(revenue) : "—"}</strong><small>{data && !data.subscriptions ? "Starts when online payment is connected" : data?.subscriptions?.test ? "Razorpay test mode, not real money" : "Collected from subscriptions"}</small></div>
         </section>
         <div className="admin-overview">
           <section className="admin-card">

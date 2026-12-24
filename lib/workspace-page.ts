@@ -12,6 +12,9 @@ export async function openWorkspace(path: string, client: ClientParam) {
   const user = await requireUser(requested ? `${path}?client=${requested}` : path);
   const workspaces = await listActiveWorkspaces(user);
   const match = workspaces.find(item => item.id === requested);
-  if (client !== undefined && !match && workspaces.length) redirect(`${path}?client=${workspaces[0].id}`);
-  return { owner: isStudioOwnerEmail(user.email), workspaces, workspace: match ?? workspaces[0], requested: match?.id ?? "" };
+  // Someone with several workspaces starts in one that is open.
+  const workspace = match ?? workspaces.find(item => !item.locked) ?? workspaces[0];
+  if (client !== undefined && !match && workspace) redirect(`${path}?client=${workspace.id}`);
+  if (workspace?.locked && path !== "/subscription") redirect(`/subscription?client=${workspace.id}`);
+  return { owner: isStudioOwnerEmail(user.email), user, workspaces, workspace, requested: match?.id ?? (workspaces.some(item => item.locked) ? workspace.id : "") };
 }

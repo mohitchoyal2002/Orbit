@@ -17,7 +17,7 @@ Implementation date: 7 September 2026. This change adds the first client-operati
 | Onboarding | Seven persistent checklist items and progress | A checked item records a human confirmation, not a provider test. |
 | Case studies | Private drafts, exact-content hash, client approval/revocation, append-only consent event records | A real pilot and real client are needed. Nothing is published automatically. |
 | Recurring operations | Usage counters, monthly snapshots, JSON exports, previous-month report generation | UTC reporting; runner must be connected. No billing or revenue attribution is inferred. |
-| Subscription direction | Feature requests, grouped by category and distinct client count | The evidence informs a later product/pricing decision; there is no payment integration. |
+| Subscription direction | Feature requests, grouped by category and distinct client count | The evidence informs a later product/pricing decision; it is separate from the paid plans in `docs/billing.md`. |
 
 ## Access model
 
@@ -138,14 +138,12 @@ The local suite runs real API handlers against real SQLite migrations and stubbe
 - [Meta opt-in requirements](https://developers.facebook.com/documentation/business-messaging/whatsapp/getting-opt-in)
 - [Resend idempotency keys and 24-hour retention](https://resend.com/docs/dashboard/emails/idempotency-keys)
 
-## Subscription (interface only)
+## Subscription
 
-- Every client page has a **Subscribe** link to `/subscription`, and a prompt that opens once a day in each browser. Admins who open the portal see both.
-- Billing is not connected. `lib/subscription.ts` reports every workspace as not subscribed, no one is locked out, and the Subscribe button says that nothing was charged.
-- `lib/subscription.ts` holds the two plans: **Basic** (₹2,999: enquiry inbox, follow-ups, AI tracking and WhatsApp marketing) and **AI Premium** (₹5,999: everything in Basic and AI calling). AI Premium has `available: false`, so its button is disabled and says "Coming soon". Prices are monthly (`planPeriod`).
-- The studio owner can check the unfinished states at `/subscription?preview=locked` and `/subscription?preview=active`. Clients cannot.
-- The admin dashboard counts non-demo workspaces as clients. Its totals read `subscriptions` from `/api/admin`, which is absent until billing exists, so it shows zero subscribed and ₹0.
-- To connect billing: return the real state from `currentSubscription`, pass `subscribed` to `WorkspaceNav` on every page, send clients without a subscription to `/subscription`, and enforce the same rule in the workspace APIs.
+- See `docs/billing.md` for payment, retries, invoices, the lock and going live.
+- Every client page has a **Subscribe** link to `/subscription`, and a prompt that opens once a day in each browser. The studio owner sees only the link. Both stop once the workspace is subscribed, and the link becomes **Manage subscription**.
+- `lib/subscription.ts` holds the two plans: **Basic** (₹2,999: enquiry inbox, follow-ups, AI tracking and WhatsApp marketing) and **AI Premium** (₹5,999: everything in Basic and AI calling). AI Premium has `available: false`, so its button is disabled and says "Coming soon".
+- The admin dashboard counts non-demo workspaces as clients. Its totals read `subscriptions` from `/api/admin`, which is absent until Razorpay keys are set, so it shows zero subscribed and ₹0.
 
 ## WhatsApp
 

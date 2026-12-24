@@ -2,6 +2,7 @@ import { PRIDE_CLIENT,PRIDE_SITE } from "@/lib/pride";
 import { z } from "zod";
 import { database } from "@/db/connection";
 import { body, clientAccess, endpoint, HttpError, identity, ownerAccess, reply } from "@/lib/operations-access";
+import { workspaceOpenSql } from "@/lib/subscription-access";
 import { createDemo } from "@/lib/coaching";
 import { purgeExpiredWidgetData, revokeVisitor, siteById } from "@/lib/widget";
 import { ANALYTICS_NOTICE, defaultWidgetCourses, WIDGET_CONSENT_VERSION, widgetCourseIds } from "@/lib/widget-shared";
@@ -50,8 +51,8 @@ export const POST=(request:Request)=>endpoint(async()=>{
 export const GET=(request:Request)=>endpoint(async()=>{
   const user=await identity(),db=database(),url=new URL(request.url),siteId=url.searchParams.get("site");
   if(!siteId){
-    const clients=user.owner?await db.prepare("SELECT c.id,c.name,s.is_demo FROM clients c LEFT JOIN coaching_settings s ON s.client_id=c.id WHERE c.active=1 ORDER BY c.name LIMIT 200").all():await db.prepare("SELECT c.id,c.name,s.is_demo FROM clients c LEFT JOIN coaching_settings s ON s.client_id=c.id JOIN memberships m ON m.client_id=c.id WHERE c.active=1 AND c.tracking_enabled=1 AND m.active=1 AND (m.user_id=? OR (m.user_id IS NULL AND m.email=?)) ORDER BY c.name LIMIT 200").bind(user.id,user.email).all();
-    const sites=user.owner?await db.prepare("SELECT w.*,c.name AS client_name FROM widget_sites w JOIN clients c ON c.id=w.client_id WHERE c.active=1 ORDER BY w.created_at DESC LIMIT 200").all():await db.prepare("SELECT w.*,c.name AS client_name FROM widget_sites w JOIN clients c ON c.id=w.client_id JOIN memberships m ON m.client_id=c.id WHERE c.active=1 AND c.tracking_enabled=1 AND m.active=1 AND (m.user_id=? OR (m.user_id IS NULL AND m.email=?)) ORDER BY w.created_at DESC LIMIT 200").bind(user.id,user.email).all();
+    const clients=user.owner?await db.prepare("SELECT c.id,c.name,s.is_demo FROM clients c LEFT JOIN coaching_settings s ON s.client_id=c.id WHERE c.active=1 ORDER BY c.name LIMIT 200").all():await db.prepare(`SELECT c.id,c.name,s.is_demo FROM clients c LEFT JOIN coaching_settings s ON s.client_id=c.id JOIN memberships m ON m.client_id=c.id WHERE c.active=1 AND c.tracking_enabled=1 AND m.active=1 AND (m.user_id=? OR (m.user_id IS NULL AND m.email=?)) AND ${workspaceOpenSql("c.id")} ORDER BY c.name LIMIT 200`).bind(user.id,user.email).all();
+    const sites=user.owner?await db.prepare("SELECT w.*,c.name AS client_name FROM widget_sites w JOIN clients c ON c.id=w.client_id WHERE c.active=1 ORDER BY w.created_at DESC LIMIT 200").all():await db.prepare(`SELECT w.*,c.name AS client_name FROM widget_sites w JOIN clients c ON c.id=w.client_id JOIN memberships m ON m.client_id=c.id WHERE c.active=1 AND c.tracking_enabled=1 AND m.active=1 AND (m.user_id=? OR (m.user_id IS NULL AND m.email=?)) AND ${workspaceOpenSql("c.id")} ORDER BY w.created_at DESC LIMIT 200`).bind(user.id,user.email).all();
     return reply({owner:user.owner,clients:clients.results,sites:sites.results});
   }
   const site=await siteById(siteId,false);await clientAccess(site.client_id);

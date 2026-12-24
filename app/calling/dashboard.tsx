@@ -2,6 +2,7 @@
 import { useCallback,useEffect,useRef,useState,type FormEvent } from "react";
 import { Check,Copy,Headphones,LoaderCircle,Pause,PhoneCall,Play,RefreshCw,Settings2,ShieldCheck,UserRound,Volume2 } from "lucide-react";
 import WorkspaceNav from "@/components/workspace-nav";
+import { leaveIfLocked } from "@/lib/subscription";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -48,7 +49,7 @@ export default function CallingDashboard({navigation,initialClient="",workspaces
   useEffect(()=>{let cancelled=false;void fetch("/api/voice",{cache:"no-store"}).then(async r=>{const j=await r.json() as {clients:Client[];owner:boolean;error?:string};if(!r.ok)throw Error(j.error);if(!cancelled){setClients(j.clients);setOwner(j.owner);setClient((j.clients.find(w=>w.id===initialClient)||j.clients[0])?.id||"");}}).catch(e=>{if(!cancelled)setError(e.message);}).finally(()=>{if(!cancelled)setLoading(false);});return()=>{cancelled=true;};},[initialClient]);
   const load=useCallback(async(quiet=false)=>{
     if(!client)return;const n=++sequence.current;if(!quiet)setLoading(true);
-    try{const r=await fetch(`/api/voice?client=${client}&page=${page}${call?`&call=${call}`:""}`,{cache:"no-store"});const j=await r.json() as Data & {error?:string};if(!r.ok)throw Error(j.error);if(sequence.current===n){setData(j);setOwner(j.owner);}}
+    try{const r=await fetch(`/api/voice?client=${client}&page=${page}${call?`&call=${call}`:""}`,{cache:"no-store"});const j=await r.json() as Data & {error?:string};if(leaveIfLocked(r,client))return;if(!r.ok)throw Error(j.error);if(sequence.current===n){setData(j);setOwner(j.owner);}}
     catch(e){if(sequence.current===n){setError(e instanceof Error?e.message:"Unable to load calling.");if(!quiet)setData(null);}}
     finally{if(sequence.current===n)setLoading(false);}
   },[client,page,call]);
@@ -70,7 +71,7 @@ export default function CallingDashboard({navigation,initialClient="",workspaces
   const cfg=data?.settings,active=!!cfg?.admin_enabled&&!!cfg?.client_enabled&&!cfg?.test_mode;
   const workspace=workspaces.find(w=>w.id===(client||initialClient));
   return <main ref={surface} className="op-page shell voice-page">
-    <WorkspaceNav active="calling" owner={owner} {...navigation} clientId={client || undefined} tracking={!!workspace?.tracking_enabled} whatsapp={!!workspace?.whatsapp_enabled} calling={!!(cfg?cfg.admin_enabled:workspace?.calling_enabled)}/>
+    <WorkspaceNav active="calling" owner={owner} {...navigation} clientId={client || undefined} tracking={!!workspace?.tracking_enabled} whatsapp={!!workspace?.whatsapp_enabled} calling={!!(cfg?cfg.admin_enabled:workspace?.calling_enabled)} subscribed={!workspace||!!workspace.subscribed}/>
     <header className="ws-header" id="workspace-content" tabIndex={-1}><div><h1>AI calling</h1><p>Automatic follow-up calls to new enquiries, with every response saved here.</p></div><span className={`voice-status ${active&&data?.runnerReady?"is-active":""}`}><PhoneCall size={17}/>{cfg?.admin_enabled&&cfg.test_mode?"Owner setup required":active?data?.runnerReady?"Automatic calling on":"Enabled · schedule offline":cfg?.admin_enabled?"Not active":"Admin access required"}</span></header>
     <div className="voice-toolbar"><Select value={client} disabled={busy} onValueChange={v=>{setClient(v);setPage(0);setCall("");setData(null);setAudio("");setNotice("");setError("");}}><SelectTrigger aria-label="Client workspace"><SelectValue placeholder="Select a workspace"/></SelectTrigger><SelectContent>{clients.map(c=><SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select><Button variant="outline" disabled={loading||busy||!client} onClick={()=>{setError("");void load();}}><RefreshCw size={16}/>Refresh</Button>{cfg&&<Button disabled={busy||!canManage||(!active&&(!cfg.admin_enabled||!!cfg.test_mode||!!data?.issues.length))} onClick={()=>act({action:"activate",revision:cfg.revision,enabled:!active},active?"Calling paused. Queued attempts were cancelled; an already connected call may finish.":data?.runnerReady?"Automatic follow-up enabled for new enquiries with AI-call permission.":"Calling enabled. The scheduled runner is offline; use Check due calls for an eligible enquiry while the schedule is repaired.")}>{active?<Pause size={16}/>:<Play size={16}/>} {active?"Pause calling":"Start automatic calling"}</Button>}</div>
     {error&&<p role="alert" className="op-error">{error}</p>}{notice&&<p role="status" className="op-notice"><Check size={17}/>{notice}</p>}

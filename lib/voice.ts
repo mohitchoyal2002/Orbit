@@ -1,6 +1,7 @@
 import { database } from "@/db/connection";
 import { hashValue } from "@/lib/enquiries";
 import { HttpError } from "@/lib/operations-access";
+import { workspaceOpenSql } from "@/lib/subscription-access";
 import { callOutcomes, defaultVoiceSettings, nextCallTime, voiceVariables, type VoiceSettings } from "./voice-shared";
 import { CallProviderError, placeSarvamCall, type SarvamResult } from "./voice-sarvam";
 import { placeHybridCall, resolveVoiceConnector } from "./voice-hybrid";
@@ -75,7 +76,8 @@ export async function requestManualVoiceCall(client:string,callId:string,now=Dat
 
 // Durable outbox. Each accepted attempt is delivered at most once by OrbitFlow.
 // Sarvam does not document request idempotency: ambiguous sends always need review.
-export async function processVoiceCalls(client?:string,transport:typeof fetch=fetch,now=Date.now()) {
+// `allowLocked` is for someone who already has access, so the studio owner can call from a workspace without a subscription.
+export async function processVoiceCalls(client?:string,transport:typeof fetch=fetch,now=Date.now(),allowLocked=false) {
   const db=database(),scope=client?" AND client_id=?":"",params=client?[client]:[];
   await db.prepare(`UPDATE voice_calls SET status='needs_review',error_code='result_overdue',updated_at=? WHERE status IN('dispatching','awaiting_result') AND updated_at<?${scope}`).bind(now,now-90*60000,...params).run();
   await db.prepare(`UPDATE voice_calls SET status='cancelled',error_code='enquiry_expired',updated_at=? WHERE status='queued' AND expires_at<=?${scope}`).bind(now,now,...params).run();
@@ -86,7 +88,7 @@ export async function processVoiceCalls(client?:string,transport:typeof fetch=fe
     SELECT v.*,ROW_NUMBER() OVER(PARTITION BY v.client_id ORDER BY v.next_at,v.id) AS position
     FROM voice_calls v JOIN voice_settings s ON s.client_id=v.client_id
     WHERE v.status='queued' AND v.next_at<=?${client?" AND v.client_id=?":""}
-    AND s.admin_enabled=1 AND s.client_enabled=1 AND s.test_mode=0
+    AND s.admin_enabled=1 AND s.client_enabled=1 AND s.test_mode=0${allowLocked?"":` AND ${workspaceOpenSql("v.client_id",now)}`}
     AND (v.campaign_id IS NULL OR EXISTS(SELECT 1 FROM voice_campaigns campaign WHERE campaign.id=v.campaign_id AND campaign.client_id=v.client_id AND campaign.status='running'))
     AND NOT EXISTS(SELECT 1 FROM voice_calls busy WHERE busy.client_id=v.client_id AND busy.status IN('dispatching','awaiting_result'))
       AND (SELECT COUNT(*) FROM voice_attempts a WHERE a.client_id=v.client_id AND a.started_at>=? AND a.started_at<?)<s.daily_limit

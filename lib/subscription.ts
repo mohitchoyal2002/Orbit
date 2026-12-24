@@ -1,9 +1,17 @@
 export type PlanId = "basic" | "premium";
+// Amounts are in rupees.
+export type Payment = { id: string; paidAt: number; amount: number; refunded: number; from: number | null; to: number | null };
 export type Subscription = {
-  // "locked" is the page a client lands on when the portal needs a subscription.
-  status: "none" | "locked" | "active";
+  // "ending" is cancelled but still paid for. "failed" was cancelled because every daily retry failed.
+  state: "none" | "active" | "pending" | "paused" | "ending" | "failed";
   plan: PlanId | null;
-  renewsAt: number | null;
+  // The workspace is open while this is true, whatever the state says.
+  open: boolean;
+  // The end of the month that is paid for.
+  paidUntil: number | null;
+  canCancel: boolean;
+  // Newest first.
+  payments: Payment[];
 };
 
 // Prices are in rupees.
@@ -13,14 +21,19 @@ export const plans: { id: PlanId; name: string; price: number; available: boolea
   { id: "premium", name: "AI Premium", price: 5999, available: false },
 ];
 
+// UPI allows one automatic payment a month and up to three retries. Razorpay sends one retry a day.
+export const AUTOPAY_RETRIES = 3;
+
 // A workspace gets this many WhatsApp offers a month unless the admin sets another number for it.
 export const OFFERS_PER_MONTH = 1000;
 
 export const rupees = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
 
-// Billing is not connected, so nobody is subscribed and nobody is locked out yet.
-export function currentSubscription(preview?: string): Subscription {
-  if (preview === "locked") return { status: "locked", plan: null, renewsAt: null };
-  if (preview === "active") return { status: "active", plan: "basic", renewsAt: Date.now() + 30 * 86400000 };
-  return { status: "none", plan: null, renewsAt: null };
+export const noSubscription: Subscription = { state: "none", plan: null, open: false, paidUntil: null, canCancel: false, payments: [] };
+
+// A workspace without a subscription answers 402. Its subscription page says why and how to open it again.
+export function leaveIfLocked(response: Response, clientId: string) {
+  if (response.status !== 402) return false;
+  window.location.assign(`/subscription?client=${clientId}`);
+  return true;
 }

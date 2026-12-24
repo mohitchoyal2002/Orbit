@@ -8,6 +8,7 @@ import WorkspaceNav from "@/components/workspace-nav";
 import { signInPath } from "@/lib/auth-paths";
 import type { ActiveWorkspace } from "@/lib/operations-access";
 import type { SiteNavigation } from "@/lib/site-domains";
+import { leaveIfLocked } from "@/lib/subscription";
 import type { WorkspaceWhatsApp } from "@/lib/whatsapp";
 import { accountProblem, accountProblems, formatPhone } from "@/lib/whatsapp-shared";
 import Campaigns from "./campaigns";
@@ -43,6 +44,7 @@ export default function WhatsAppWorkspace({ navigation, workspace, owner }: { na
         window.location.replace(signInPath(window.location.pathname + window.location.search));
         return;
       }
+      if (leaveIfLocked(response, client)) return;
       if (!response.ok) throw new Error(result.error || "WhatsApp could not be loaded.");
       if (!signal?.aborted) { setData(result); setError(""); }
     } catch (err) {
@@ -78,7 +80,7 @@ export default function WhatsAppWorkspace({ navigation, workspace, owner }: { na
   const reload = useCallback(() => load(), [load]);
 
   return <main className="op-page shell">
-    <WorkspaceNav active="whatsapp" owner={owner} {...navigation} clientId={client} tracking={!!workspace.tracking_enabled} whatsapp={!!workspace.whatsapp_enabled} calling={!!workspace.calling_enabled}/>
+    <WorkspaceNav active="whatsapp" owner={owner} {...navigation} clientId={client} tracking={!!workspace.tracking_enabled} whatsapp={!!workspace.whatsapp_enabled} calling={!!workspace.calling_enabled} subscribed={!!workspace.subscribed}/>
     <header className="ws-header wa-header" id="workspace-content" tabIndex={-1}>
       <div><h1>WhatsApp</h1><p>{connected ? <><span className="wa-number">{formatPhone(connection.display_phone)}</span>{connection.verified_name && ` · ${connection.verified_name}`}</> : `Chat and send offers from ${workspace.name}’s own number.`}</p></div>
       {connected && <nav className="wa-tabs" aria-label="WhatsApp">{tabs.map(item => <a key={item.id} href={`#${item.id}`} aria-current={tab === item.id ? "page" : undefined}>

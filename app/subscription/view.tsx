@@ -1,15 +1,22 @@
 "use client";
 
-import { useState } from "react";
-import { Activity, CalendarClock, Inbox, Layers, MessageCircle, PhoneCall } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Activity, CalendarClock, Download, Inbox, Layers, MessageCircle, PhoneCall } from "lucide-react";
+import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import WorkspaceDialog from "@/components/workspace-dialog";
 import WorkspaceNav from "@/components/workspace-nav";
 import type { ActiveWorkspace } from "@/lib/operations-access";
 import type { SiteNavigation } from "@/lib/site-domains";
-import { OFFERS_PER_MONTH, planPeriod, plans, rupees, type Subscription } from "@/lib/subscription";
+import { AUTOPAY_RETRIES, OFFERS_PER_MONTH, planPeriod, plans, rupees, type PlanId, type Subscription } from "@/lib/subscription";
+import { payByUpi, type Checkout } from "./checkout";
 
-type Props = { navigation: SiteNavigation; workspace: ActiveWorkspace; owner: boolean; subscription: Subscription; preview: boolean };
+type Props = { navigation: SiteNavigation; workspace: ActiveWorkspace; owner: boolean; subscription: Subscription; locked: boolean; preview?: boolean };
+type Reply = { error?: string; checkout?: Checkout; subscription?: Subscription };
 
 const day = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "long" });
+const shortDay = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium" });
+const RECENT = 12;
 const details = {
   basic: { text: "Leads, website visits and WhatsApp marketing in one place.", features: [
     { name: "Enquiry inbox", text: "Leads from your website and the ones you add, in one list.", Icon: Inbox },
@@ -23,38 +30,139 @@ const details = {
   ] },
 };
 
-export default function SubscriptionView({ navigation, workspace, owner, subscription, preview }: Props) {
-  const [asked, setAsked] = useState(false);
-  const active = subscription.status === "active";
-  const locked = subscription.status === "locked";
+const badges = { active: "Active", pending: "Payment failed", paused: "Paused", ending: "Cancelled", failed: "Cancelled", none: "" };
+const autopay = { active: "On", pending: "Trying again daily", paused: "Paused", ending: "Off", failed: "Off", none: "Off" };
+
+async function send(payload: Record<string, unknown>) {
+  const response = await fetch("/api/subscription", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload), signal: AbortSignal.timeout(40000),
+  }).catch(() => { throw new Error("No answer from OrbitFlow. Check your connection and refresh this page."); });
+  const reply = await response.json().catch(() => ({})) as Reply;
+  if (!response.ok) throw new Error(reply.error || "Something went wrong. Refresh this page and try again.");
+  return reply;
+}
+
+export default function SubscriptionView({ navigation, workspace, owner, subscription, locked, preview = false }: Props) {
+  const [busy, setBusy] = useState<"" | "opening" | "paying" | "confirming" | "cancelling">("");
+  const [note, setNote] = useState(""), [cancelling, setCancelling] = useState(false), [all, setAll] = useState(false);
+  const working = useRef(false), router = useRouter();
+  const { state, plan, paidUntil, open, canCancel, payments } = subscription;
+  const current = plans.find(item => item.id === plan), managed = !!current && state !== "failed", settling = state === "active" && !paidUntil;
+  const until = paidUntil ? day.format(paidUntil) : "";
+
+  // Razorpay needs up to a minute to send the renewal date and the invoice.
+  useEffect(() => {
+    if (!settling || preview) return;
+    let tries = 0;
+    const timer = window.setInterval(() => {
+      if (++tries > 8) return window.clearInterval(timer);
+      if (!document.hidden && !working.current) router.refresh();
+    }, 10000);
+    return () => window.clearInterval(timer);
+  }, [settling, preview, router]);
+
+  // The page reloads after a change, so the menu and every tab follow the new state.
+  async function run(first: typeof busy, work: () => Promise<boolean>) {
+    if (working.current || preview) return;
+    working.current = true;
+    setBusy(first);
+    setNote("");
+    try {
+      if (await work()) return window.location.reload();
+    } catch (error) { setNote(error instanceof Error ? error.message : "Something went wrong. Refresh this page and try again."); }
+    working.current = false;
+    setBusy("");
+  }
+
+  const subscribe = (id: PlanId, name: string) => run("opening", async () => {
+    const { checkout } = await send({ action: "start", client: workspace.id, plan: id });
+    setBusy("paying");
+    const proof = await payByUpi(checkout!, name);
+    if (!proof) {
+      setNote("The payment window was closed before the payment finished. If money was deducted, refresh this page in a minute.");
+      return false;
+    }
+    setBusy("confirming");
+    await send({ action: "confirm", client: workspace.id, subscriptionId: proof.razorpay_subscription_id, paymentId: proof.razorpay_payment_id, signature: proof.razorpay_signature });
+    return true;
+  });
+
+  const cancel = () => run("cancelling", async () => {
+    try { await send({ action: "cancel", client: workspace.id }); } catch (error) { setCancelling(false); throw error; }
+    return true;
+  });
+
+  const summary = {
+    active: `${workspace.name} has an active subscription.`,
+    pending: `The last payment didn’t go through. UPI Autopay tries again once a day, up to ${AUTOPAY_RETRIES} times, and then the subscription is cancelled. Keep ${rupees.format(current?.price ?? 0)} in the bank account linked to your UPI app.`,
+    paused: `Autopay is paused in your UPI app. Resume it there to keep the subscription${until ? ` after ${until}` : ""}.`,
+    ending: `Your subscription is cancelled and nothing more will be charged. The workspace stays open until ${until}, and you can subscribe again after that.`,
+    failed: `The subscription was cancelled because the monthly payment and all ${AUTOPAY_RETRIES} retries failed. Your leads and settings are saved. Subscribe again to continue.`,
+    none: `${workspace.name} doesn’t have a subscription yet.`,
+  }[state];
+
+  const invoices = payments.length > 0 && <section className="ws-panel sub-invoices" aria-labelledby="invoices">
+    <h2 id="invoices">Invoices</h2>
+    <ul>{(all ? payments : payments.slice(0, RECENT)).map(({ id, paidAt, amount, refunded, from, to }) => <li key={id}>
+      <div><strong>{day.format(paidAt)}</strong>{from && to && <small>{shortDay.format(from)} to {shortDay.format(to)}</small>}</div>
+      <div className="sub-amount">{rupees.format(amount)}{refunded > 0 && <small>{rupees.format(refunded)} refunded</small>}</div>
+      {preview ? <button type="button" className="sub-pdf" disabled><Download size={17} aria-hidden="true"/>PDF</button>
+        : <a className="sub-pdf" href={`/api/subscription/invoice?client=${workspace.id}&payment=${id}`} download aria-label={`Download the invoice of ${day.format(paidAt)} as PDF`}><Download size={17} aria-hidden="true"/>PDF</a>}
+    </li>)}</ul>
+    {!all && payments.length > RECENT && <button type="button" className="sub-more" onClick={() => setAll(true)}>Show all {payments.length} invoices</button>}
+  </section>;
 
   return <main className="op-page shell">
-    <WorkspaceNav active="subscription" owner={owner} {...navigation} clientId={workspace.id} tracking={!!workspace.tracking_enabled} whatsapp={!!workspace.whatsapp_enabled} calling={!!workspace.calling_enabled} subscribed={active} locked={locked}/>
+    <WorkspaceNav active="subscription" owner={owner} {...navigation} clientId={workspace.id} tracking={!!workspace.tracking_enabled} whatsapp={!!workspace.whatsapp_enabled} calling={!!workspace.calling_enabled} subscribed={open} locked={locked}/>
     <header className="ws-header" id="workspace-content" tabIndex={-1}>
       <div>
-        <h1>{locked ? "Subscribe to open your workspace" : "Subscription"}</h1>
-        <p>{locked ? `The leads and settings for ${workspace.name} are saved. They open again as soon as you subscribe.`
-          : active ? `${workspace.name} has an active subscription.` : `${workspace.name} doesn’t have a subscription yet.`}</p>
+        <h1>{locked ? "Subscribe to open your workspace" : managed ? "Manage subscription" : "Subscription"}</h1>
+        <p>{locked && state === "none" ? `The leads and settings for ${workspace.name} are saved. They open again as soon as you subscribe.` : summary}</p>
       </div>
     </header>
-    {preview && <p className="sub-preview">Admin preview with sample dates. Clients can’t open this view.</p>}
+    {preview && <p className="sub-preview">Admin preview with sample dates. Clients can’t open this view, and its buttons do nothing.</p>}
+    {managed && <section className="ws-panel sub-manage" aria-labelledby="current-plan">
+      <div className="sub-name"><h2 id="current-plan">{current.name}</h2><span className={`ws-status ws-status-${state === "active" ? "won" : "new"}`}>{badges[state]}</span></div>
+      <dl>
+        <div><dt>Price</dt><dd>{rupees.format(current.price)} / {planPeriod}</dd></div>
+        <div><dt>{state === "active" ? "Next payment" : state === "pending" ? "Payment was due" : "Paid until"}</dt><dd>{until || "Shows here in a minute"}</dd></div>
+        <div><dt>UPI Autopay</dt><dd>{autopay[state]}</dd></div>
+      </dl>
+      {canCancel && <button type="button" className="sub-cancel" disabled={!!busy} onClick={() => setCancelling(true)}>Cancel subscription</button>}
+      <p className="sub-note" role="status">{note}</p>
+    </section>}
+    {managed && invoices}
     <div className="sub-plans">
-      {plans.map(({ id, name, price, available }) => <section key={id} className={`ws-panel sub-plan${available ? " sub-plan-open" : ""}`} aria-labelledby={`plan-${id}`}>
-        <div className="sub-name"><h2 id={`plan-${id}`}>{name}</h2>{subscription.plan === id && <span className="ws-status ws-status-won">Active</span>}</div>
-        <p className="sub-text">{details[id].text}</p>
-        <p className="sub-price"><strong>{rupees.format(price)}</strong><span> / {planPeriod}</span></p>
-        <div className="sub-action">
-          {subscription.plan === id ? <p className="sub-renews">{subscription.renewsAt ? `Renews on ${day.format(subscription.renewsAt)}` : "Your current plan"}</p>
-            : available ? <>
-              <button type="button" className="button button-primary" onClick={() => setAsked(true)}>Subscribe to {name}</button>
-              <p className="sub-note" role="status">{asked && `Online payment isn’t open yet, so nothing was charged.${locked ? "" : " Your workspace stays open as usual."}`}</p>
-            </>
-            : <button type="button" className="button button-outline" disabled>Coming soon</button>}
-        </div>
-        <ul>{details[id].features.map(({ name: feature, text, Icon }) => <li key={feature}>
-          <Icon size={20} aria-hidden="true"/><div><h3>{feature}</h3><p>{text}</p></div>
-        </li>)}</ul>
-      </section>)}
+      {plans.map(({ id, name, price, available }) =>
+        <section key={id} className={`ws-panel sub-plan${available ? " sub-plan-open" : ""}`} aria-labelledby={`plan-${id}`}>
+          <div className="sub-name"><h2 id={`plan-${id}`}>{name}</h2>{plan === id && !managed && <span className="ws-status ws-status-new">{badges[state]}</span>}</div>
+          <p className="sub-text">{details[id].text}</p>
+          <p className="sub-price"><strong>{rupees.format(price)}</strong><span> / {planPeriod}</span></p>
+          <div className="sub-action">
+            {managed && plan === id ? <button type="button" className="button button-outline" disabled>Your plan</button>
+              : !available ? <button type="button" className="button button-outline" disabled>Coming soon</button> : <>
+                <button type="button" className="button button-primary" disabled={!!busy || open} onClick={() => void subscribe(id, name)}>
+                  {busy === "opening" ? "Opening payment…" : busy === "paying" ? "Waiting for payment…" : busy === "confirming" ? "Payment received. Opening your workspace…" : `Subscribe to ${name}`}
+                </button>
+                <p className="sub-terms">{rupees.format(price)} by UPI now. UPI Autopay then pays it every month on its own, until you cancel.</p>
+                <p className="sub-note" role="status">{note}</p>
+              </>}
+          </div>
+          <ul>{details[id].features.map(({ name: feature, text, Icon }) => <li key={feature}>
+            <Icon size={20} aria-hidden="true"/><div><h3>{feature}</h3><p>{text}</p></div>
+          </li>)}</ul>
+        </section>)}
     </div>
+    {!managed && invoices}
+    <WorkspaceDialog open={cancelling} onOpenChange={value => { if (!busy) setCancelling(value); }} className="op-dialog sub-dialog">
+      <DialogHeader>
+        <DialogTitle>Cancel the subscription?</DialogTitle>
+        <DialogDescription>UPI Autopay stops now and nothing more is charged. {until && open ? `The workspace stays open until ${until}. ` : ""}Your leads and settings stay saved.</DialogDescription>
+      </DialogHeader>
+      <div className="sub-dialog-actions">
+        <button type="button" className="button button-outline" disabled={!!busy} onClick={() => setCancelling(false)}>Keep it</button>
+        <button type="button" className="button button-primary" disabled={!!busy} onClick={() => void cancel()}>{busy === "cancelling" ? "Cancelling…" : "Cancel subscription"}</button>
+      </div>
+    </WorkspaceDialog>
   </main>;
 }

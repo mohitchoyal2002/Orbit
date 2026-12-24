@@ -52,7 +52,7 @@ export const POST=(request:Request)=>endpoint(async()=>{
     try{return reply(connector.provider==="hybrid" ? await checkHybridConnection(connector) : await checkSarvamConnection(connector));}
     catch(error){if(error instanceof CallProviderError)return reply({ok:false,code:error.code});throw error;}
   }
-  if(data.action==="process")return reply({ok:true,processed:await processVoiceCalls(data.client)});
+  if(data.action==="process")return reply({ok:true,processed:await processVoiceCalls(data.client,undefined,undefined,true)});
   if(data.action==="runnerSecret") {
     const token=runtimeConfig().ORBIT_RUNNER_TOKEN;
     if(!token)throw new HttpError(409,"Runner token is not configured in the site environment.");
@@ -65,7 +65,7 @@ export const POST=(request:Request)=>endpoint(async()=>{
   }
   if(data.action==="manualCall") {
     const queued=await requestManualVoiceCall(data.client,data.call,now);
-    const processed=queued.scheduledFor===now?await processVoiceCalls(data.client):[];
+    const processed=queued.scheduledFor===now?await processVoiceCalls(data.client,undefined,undefined,true):[];
     return reply({ok:true,scheduledFor:queued.scheduledFor,processed});
   }
   if(data.action==="voicePreview") {

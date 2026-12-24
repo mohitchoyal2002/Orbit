@@ -36,6 +36,27 @@ export const workspaceActivity = sqliteTable("workspace_activity", {
   workspaceName: text("workspace_name").notNull(), action: text("action").notNull(),
   createdAt: integer("created_at").notNull(),
 }, t => [index("idx_workspace_activity_created").on(t.createdAt), index("idx_workspace_activity_client_created").on(t.clientId,t.createdAt)]);
+// One row per Razorpay subscription. `live` is 0 for Razorpay test mode, which never counts once live keys are set.
+export const subscriptions = sqliteTable("subscriptions", {
+  id: text("id").primaryKey(), clientId: text("client_id").notNull().references(() => clients.id),
+  plan: text("plan").notNull(), live: integer("live").notNull(),
+  status: text("status").notNull().default("created"),
+  paidUntil: integer("paid_until"),
+  startedAt: integer("started_at"),
+  failedAt: integer("failed_at"),
+  createdBy: text("created_by").notNull(),
+  syncedAt: integer("synced_at").notNull(), createdAt: integer("created_at").notNull(),
+}, t => [index("idx_subscriptions_client").on(t.clientId, t.live, t.createdAt)]);
+// Amounts are in paise.
+export const subscriptionPayments = sqliteTable("subscription_payments", {
+  id: text("id").primaryKey(),
+  subscriptionId: text("subscription_id").notNull().references(() => subscriptions.id),
+  clientId: text("client_id").notNull().references(() => clients.id),
+  live: integer("live").notNull(), amount: integer("amount").notNull(),
+  refunded: integer("refunded").notNull().default(0), paidAt: integer("paid_at").notNull(),
+  invoiceId: text("invoice_id").notNull(), email: text("email").notNull().default(""),
+  periodStart: integer("period_start"), periodEnd: integer("period_end"),
+}, t => [index("idx_subscription_payments_client").on(t.clientId, t.paidAt)]);
 export const supportRequests = sqliteTable("support_requests", {
   id: text("id").primaryKey(),
   userId: text("user_id").notNull(),

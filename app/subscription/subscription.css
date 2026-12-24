@@ -1,4 +1,22 @@
 .sub-preview { max-width: 1000px; margin: 0 0 20px; padding: 10px 14px; border: 1px dashed #42536b; border-radius: 10px; color: var(--ws-muted); font-size: .875rem; }
+.sub-manage, .sub-invoices { max-width: 1000px; margin-bottom: 20px; }
+.sub-manage { padding: 24px 24px 14px; }
+.sub-manage dl { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px 24px; margin: 18px 0 10px; }
+.sub-manage dt { color: var(--ws-muted); font-size: .875rem; }
+.sub-manage dd { margin: 2px 0 0; color: var(--ws-ink); font-size: 1.0625rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sub-plans + .sub-invoices { margin: 20px 0 0; }
+.orbit-ui .op-page :is(.sub-manage,.sub-invoices) h2 { margin: 0; font-size: 1.25rem; line-height: 1.4; }
+.orbit-ui .op-page .sub-invoices h2 { padding: 20px 24px 14px; }
+.sub-invoices ul { list-style: none; margin: 0; padding: 0; }
+.sub-invoices li { display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: center; gap: 8px 28px; padding: 10px 14px 10px 24px; border-top: 1px solid var(--ws-line); }
+.sub-invoices strong { font-weight: 600; }
+.sub-invoices small { display: block; color: var(--ws-muted); font-size: .875rem; line-height: 1.5; }
+.sub-amount { text-align: right; font-variant-numeric: tabular-nums; }
+.sub-pdf { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 9px; background: none; color: var(--ws-accent); font-size: .9375rem; font-weight: 600; text-decoration: none; transition: transform 160ms cubic-bezier(.23,1,.32,1); }
+.sub-pdf:active:not(:disabled) { transform: scale(.97); }
+.sub-pdf:disabled { color: var(--ws-muted); }
+.sub-more { width: 100%; min-height: 48px; border: 0; border-top: 1px solid var(--ws-line); background: none; color: var(--ws-ink); font-size: .9375rem; font-weight: 600; }
+@media(hover:hover) and (pointer:fine) { a.sub-pdf:hover, .sub-more:hover { background: #26344a; } }
 .sub-plans { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px; max-width: 1000px; }
 /* Both plans share rows, so prices and buttons line up when the text wraps. */
 .sub-plan { display: grid; grid-row: span 5; grid-template-rows: subgrid; row-gap: 0; align-content: start; padding: 24px 24px 8px; }
@@ -11,7 +29,12 @@
 .sub-action { display: grid; align-content: start; min-height: 48px; }
 .orbit-ui .sub-action .button { width: 100%; min-height: 48px; }
 .orbit-ui .sub-action .button:disabled { border-style: dashed; color: var(--ws-muted); opacity: 1; cursor: default; }
-.sub-renews { margin: 0; line-height: 48px; color: var(--ws-ink); font-weight: 600; }
+.sub-terms { margin: 10px 0 0; color: var(--ws-muted); font-size: .875rem; line-height: 1.5; text-wrap: pretty; }
+.sub-cancel { min-height: 44px; padding: 0; border: 0; background: none; color: var(--ws-muted); font-size: .875rem; text-decoration: underline; text-underline-offset: 3px; }
+@media(hover:hover) and (pointer:fine) { .sub-cancel:hover:not(:disabled) { color: var(--ws-ink); } }
+.sub-dialog-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 8px; }
+@media(min-width:641px) { .sub-dialog.op-dialog { max-width: 520px; } }
+@media(max-width:480px) { .sub-dialog-actions { flex-direction: column-reverse; } }
 .sub-plan ul { list-style: none; margin: 20px 0 0; padding: 0; border-top: 1px solid var(--ws-line); }
 .sub-plan li { display: flex; gap: 14px; padding: 16px 0; }
 .sub-plan li + li { border-top: 1px solid var(--ws-line); }
@@ -24,4 +47,13 @@
 @media(max-width:760px) {
   .sub-plans { grid-template-columns: minmax(0,1fr); gap: 16px; }
   .sub-plan { padding: 20px 18px 4px; }
+  .sub-manage { padding: 20px 18px 10px; }
+  .orbit-ui .op-page .sub-invoices h2 { padding: 18px 18px 12px; }
+  .sub-invoices li { gap: 8px 14px; padding: 10px 6px 10px 18px; }
+}
+@media(max-width:560px) {
+  .sub-manage dl { grid-template-columns: minmax(0,1fr); gap: 12px; }
+  .sub-invoices li { grid-template-columns: minmax(0,1fr) auto; row-gap: 2px; padding-block: 14px; }
+  .sub-invoices .sub-amount { grid-row: 2; text-align: left; }
+  .sub-pdf { grid-area: 1 / 2 / span 2; }
 }

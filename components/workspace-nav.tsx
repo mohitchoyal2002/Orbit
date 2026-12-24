@@ -33,10 +33,10 @@ export default function WorkspaceNav({ active, websiteHref, portalHref, studioHr
       {links.map(({ id, title, href, Icon }) => <a key={id} href={href} aria-current={active === id ? "page" : undefined}><Icon size={18} aria-hidden="true"/><span>{title}</span></a>)}
     </nav>}
     <div className="workspace-links">
-      <a href={subscription} className={subscribed ? "workspace-plan" : "workspace-plan workspace-subscribe"} aria-current={active === "subscription" ? "page" : undefined}><CreditCard size={17} aria-hidden="true"/>{subscribed ? "Subscription" : "Subscribe"}</a>
+      <a href={subscription} className={subscribed ? "workspace-plan" : "workspace-plan workspace-subscribe"} aria-current={active === "subscription" ? "page" : undefined}><CreditCard size={17} aria-hidden="true"/>{subscribed ? <><span className="workspace-plan-long">Manage subscription</span><span className="workspace-plan-short">Subscription</span></> : "Subscribe"}</a>
       <a href={owner ? studioHref : websiteHref} className="workspace-website">{owner ? "Admin dashboard" : "Website"} <ArrowUpRight size={16} aria-hidden="true"/></a>
       <a className="workspace-signout" href="/logout" target="_top" aria-label="Sign out"><LogOut size={17} aria-hidden="true"/><span>Sign out</span></a>
     </div>
-    {!subscribed && active !== "subscription" && <SubscribePrompt href={subscription}/>}
+    {!subscribed && !owner && active !== "subscription" && <SubscribePrompt href={subscription}/>}
   </header>;
 }

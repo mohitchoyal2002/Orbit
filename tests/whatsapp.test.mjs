@@ -265,6 +265,28 @@ test('WhatsApp workspace: connection, chats, templates and campaigns', async t =
     assert.equal(sends().length, 1);
   });
 
+  await t.test('without a subscription only the studio owner can send, and campaigns wait', async () => {
+    reset();
+    const client = await connected();
+    lead(client, '+919876543210', { consent_evidence: `v1; https://x.example; ${widget.WHATSAPP_NOTICE}` });
+    await incoming('Hello');
+    await ok(await campaign(client, template(client)), 201);
+    const razorpay = { ORBIT_RAZORPAY_KEY_ID: 'rzp_test_FakeKey000001', ORBIT_RAZORPAY_KEY_SECRET: 'for-tests-only' };
+    Object.assign(globalThis.__waEnv, razorpay);
+    try {
+      const reply = () => post({ action: 'reply', client, contact: row('SELECT id FROM whatsapp_contacts').id, requestId: crypto.randomUUID(), text: 'Hi' });
+      meta.calls = [];
+      assert.equal((await reply()).status, 402);
+      await engine.processWhatsApp();
+      assert.equal(sends().length, 0);
+      auth('owner@example.test', 'owner');
+      assert.equal((await ok(await reply())).status, 'sent');
+      assert.equal(sends().length, 1);
+    } finally { for (const key of Object.keys(razorpay)) delete globalThis.__waEnv[key]; }
+    await engine.processWhatsApp();
+    assert.equal(sends().length, 2, 'The campaign continues once the workspace is open');
+  });
+
   await t.test('an uncertain send waits for review and is never repeated', async () => {
     reset();
     const client = await connected();

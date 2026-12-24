@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Activity, ArrowUpRight, Check, Code2, Copy, Download, Globe, MousePointer2, Plus, RefreshCw, Settings2, ShieldCheck, Trash2, UserRound } from "lucide-react";
 import WorkspaceNav from "@/components/workspace-nav";
+import { leaveIfLocked } from "@/lib/subscription";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -37,7 +38,7 @@ export default function TrackingDashboard({navigation,initialClient="",workspace
   useEffect(()=>{let cancelled=false;void loadDirectory().then(d=>{if(!cancelled)setSite((initialClient?d.sites.find(item=>item.client_id===initialClient):d.sites[0])?.id||"");}).catch(e=>{if(!cancelled)setError(e.message);}).finally(()=>{if(!cancelled)setLoading(false);});return()=>{cancelled=true;downloadController.current?.abort();};},[loadDirectory,initialClient]);
   const load=useCallback(async()=>{
     if(!site)return;const n=++seq.current;setLoading(true);
-    try{const r=await fetch(`/api/tracking?site=${site}&days=${days}&page=${page}${visitor?`&visitor=${visitor}`:""}`,{cache:"no-store"});const j=await r.json() as Report & {error?:string};if(!r.ok)throw Error(j.error);if(seq.current===n){setData(j);setError("");}}
+    try{const r=await fetch(`/api/tracking?site=${site}&days=${days}&page=${page}${visitor?`&visitor=${visitor}`:""}`,{cache:"no-store"});const j=await r.json() as Report & {error?:string};if(leaveIfLocked(r,directory.sites.find(s=>s.id===site)?.client_id||""))return;if(!r.ok)throw Error(j.error);if(seq.current===n){setData(j);setError("");}}
     catch(e){if(seq.current===n)setError(e instanceof Error?e.message:"Unable to load tracking.");}finally{if(seq.current===n)setLoading(false);}
   },[site,days,page,visitor]);
   useEffect(()=>{void load();return()=>{seq.current++;};},[load]);
@@ -65,7 +66,7 @@ export default function TrackingDashboard({navigation,initialClient="",workspace
   const selected=data?.visitors.find(v=>v.id===visitor),snippet=embedCode(site),metrics=data?.summary,courseMax=Math.max(1,...(data?.courses||[]).map(c=>c.visitors||0)),pageMax=Math.max(1,...(data?.pages||[]).map(p=>p.views||0));
   const currentClient=directory.sites.find(s=>s.id===site)?.client_id||initialClient,workspace=workspaces.find(w=>w.id===currentClient);
   return <main className="wt-page">
-    <WorkspaceNav active="tracking" owner={directory.owner} {...navigation} clientId={currentClient || undefined} tracking={!!(data?.site ?? workspace)?.tracking_enabled} whatsapp={!!workspace?.whatsapp_enabled} calling={!!workspace?.calling_enabled}/>
+    <WorkspaceNav active="tracking" owner={directory.owner} {...navigation} clientId={currentClient || undefined} tracking={!!(data?.site ?? workspace)?.tracking_enabled} whatsapp={!!workspace?.whatsapp_enabled} calling={!!workspace?.calling_enabled} subscribed={!workspace||!!workspace.subscribed}/>
     <div className="ws-header" id="workspace-content" tabIndex={-1}><div><h1>AI tracking</h1><p>What visitors explore on your website, and who asks to connect.</p></div><div className="wt-actions">{directory.owner&&<><Button variant="outline" disabled={busy} onClick={()=>void demo()}>Open dummy website <ArrowUpRight size={16}/></Button><Button disabled={busy||!directory.clients.length} onClick={()=>showSetup("create")}><Plus size={17}/>Add website</Button></>}</div></div>
     {error&&<div role="alert" className="wt-error">{error}<Button size="sm" variant="outline" onClick={()=>void(site?load():loadDirectory())}>Retry</Button></div>}
     {notice&&<p className="wt-notice" role="status"><Check size={16}/>{notice}</p>}

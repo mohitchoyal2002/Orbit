@@ -5,6 +5,7 @@ import { requestOriginAllowed, readBoundedJson } from "@/lib/enquiries";
 import type { z } from "zod";
 import { headers } from "next/headers";
 import { SITE_HOST_HEADER } from "./site-domains";
+import { subscribedSql, workspaceLocked, workspaceOpenSql } from "./subscription-access";
 
 export const workspaceRoles = ["admin", "operator", "viewer"] as const;
 export type WorkspaceRole = typeof workspaceRoles[number] | "owner";
@@ -39,12 +40,17 @@ export type ActiveWorkspace = {
   tracking_enabled: number;
   whatsapp_enabled: number;
   calling_enabled: number;
+  subscribed: number;
+  // Only client members are locked out. The studio owner can always open a workspace.
+  locked: number;
 };
 
 export async function listActiveWorkspaces(user: { id: string | null; email: string }) {
   const db = database();
-  const fields = "c.id,c.name,c.active,c.tracking_enabled,c.whatsapp_enabled,COALESCE(v.admin_enabled,0) AS calling_enabled";
-  const query = isStudioOwnerEmail(user.email)
+  const owner = isStudioOwnerEmail(user.email);
+  const fields = `c.id,c.name,c.active,c.tracking_enabled,c.whatsapp_enabled,COALESCE(v.admin_enabled,0) AS calling_enabled,
+    ${subscribedSql("c.id")} AS subscribed,${owner ? "0" : `NOT ${workspaceOpenSql("c.id")}`} AS locked`;
+  const query = owner
     ? db.prepare(`SELECT ${fields} FROM clients c LEFT JOIN voice_settings v ON v.client_id=c.id
         WHERE c.active=1 ORDER BY c.created_at DESC,c.id LIMIT 200`)
     : db.prepare(`SELECT ${fields} FROM clients c LEFT JOIN voice_settings v ON v.client_id=c.id
@@ -54,7 +60,7 @@ export async function listActiveWorkspaces(user: { id: string | null; email: str
   return (await query.all<ActiveWorkspace>()).results;
 }
 
-export async function clientAccess(clientId: string, permission: "read" | "operate" | "admin" = "read") {
+export async function clientAccess(clientId: string, permission: "read" | "operate" | "admin" = "read", allowLocked = false) {
   const user = await identity();
   if (!/^[0-9a-f-]{36}$/.test(clientId)) throw new HttpError(400,"Select a workspace.");
   const client = await database().prepare("SELECT id, name, active FROM clients WHERE id = ?").bind(clientId).first<{id:string;name:string;active:number}>();
@@ -66,6 +72,7 @@ export async function clientAccess(clientId: string, permission: "read" | "opera
   if (!member) throw new HttpError(403,"You do not have access to this workspace.");
   if(permission==="admin"&&member.role!=="admin")throw new HttpError(403,"A workspace admin must perform this action.");
   if(permission==="operate"&&!["admin","operator"].includes(member.role))throw new HttpError(403,"This role has read-only access.");
+  if(!allowLocked&&await workspaceLocked(clientId))throw new HttpError(402,"Subscribe to open this workspace.");
   return {user,client,role:member.role};
 }
 export async function body<T extends z.ZodTypeAny>(request: Request, schema: T, limit=16000): Promise<z.output<T>> {

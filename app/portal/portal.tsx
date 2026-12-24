@@ -10,13 +10,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Empty, EmptyHeader, EmptyTitle, EmptyDescription } from "@/components/ui/empty";
 import WorkspaceNav from "@/components/workspace-nav";
+import { leaveIfLocked } from "@/lib/subscription";
 import NoticeToast from "@/components/notice-toast";
 import NoActiveWorkspace from "./no-active-workspace";
 import { signInPath } from "@/lib/auth-paths";
 import type { SiteNavigation } from "@/lib/site-domains";
 import { leadStatuses, type Lead } from "@/lib/operations-shared";
 
-type Client={id:string;name:string;active:number;tracking_enabled:number;whatsapp_enabled:number;calling_enabled:number};
+type Client={id:string;name:string;active:number;tracking_enabled:number;whatsapp_enabled:number;calling_enabled:number;subscribed:number};
 type Directory={owner:boolean;clients:Client[];error?:string};
 type MutationResult={error?:string;ok?:boolean;intakeKey:string;clientId:string};
 type Data={client:Client;owner:boolean;role:string;leads:Lead[];page:number;hasMore:boolean;totals:{total:number;new:number;won:number;overdue:number;responded:number;average_response_minutes:number|null};members:{id:string;email:string;active:number;claimed:number}[];connections:{whatsapp:boolean}};
@@ -53,6 +54,7 @@ export default function Portal({navigation,initialClient=""}:{navigation:SiteNav
     setData(null);setClients([]);setSelected("");setPage(0);setError("");setModal(null);setIntakeKey("");
     return;
    }
+   if(leaveIfLocked(res,selected))return;
    if(!res.ok)throw new Error(json.error||"Unable to load workspace.");
    setError("");
    if(selected){setData(json);setLoadedAt(Date.now());setOwner(json.owner);}else{
@@ -81,7 +83,7 @@ export default function Portal({navigation,initialClient=""}:{navigation:SiteNav
  const workspace=clients.find(c=>c.id===selected);
  if(noWorkspace)return <NoActiveWorkspace websiteHref={navigation.websiteHref} adminHref={owner ? navigation.studioHref : undefined}/>;
  return <main className="op-page shell">
-  <WorkspaceNav active="operations" owner={owner} {...navigation} clientId={selected || undefined} tracking={!!workspace?.tracking_enabled} whatsapp={!!workspace?.whatsapp_enabled} calling={!!workspace?.calling_enabled}/>
+  <WorkspaceNav active="operations" owner={owner} {...navigation} clientId={selected || undefined} tracking={!!workspace?.tracking_enabled} whatsapp={!!workspace?.whatsapp_enabled} calling={!!workspace?.calling_enabled} subscribed={!workspace||!!workspace.subscribed}/>
   <header className="ws-header" id="workspace-content" tabIndex={-1}>
    <div>
     <h1>Enquiry inbox</h1>

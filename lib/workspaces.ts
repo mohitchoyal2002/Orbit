@@ -2,6 +2,7 @@ import { database } from "@/db/connection";
 import { hashValue } from "@/lib/enquiries";
 import { HttpError } from "@/lib/operations-access";
 import { workflowTemplates } from "@/lib/operations-shared";
+import { billingSetup, subscribedSql } from "@/lib/subscription-access";
 
 const DAY = 86400000;
 const IST = 19800000;
@@ -20,8 +21,8 @@ export type DashboardData = {
   workspaces: Workspace[];
   archivedWorkspaces: { id: string; name: string; archived_at: number | null }[];
   totals: { workspaces: number; tracking: number; whatsapp: number; calling: number; enquiries: number };
-  // Absent until billing is connected. Revenue is in rupees.
-  subscriptions?: { subscribed: number; revenue: number };
+  // Absent until billing is connected. Revenue is in rupees, after refunds. `test` means Razorpay test mode.
+  subscriptions?: { subscribed: number; revenue: number; test: boolean };
   pageViews: number;
   activeVisitors: number;
   traffic: { date: string; views: number }[];
@@ -55,8 +56,9 @@ export async function workspaceDashboard(selected: string | null, now = Date.now
   const scope = selected ? [selected] : [];
   const dates = Array.from({ length: 7 }, (_, index) =>
     new Date(today + IST - (6 - index) * DAY).toISOString().slice(0, 10));
+  const billing = billingSetup();
   const visible = `c.active=1 AND v.revoked_at IS NULL ${clientFilter}`;
-  const [workspaces, archivedWorkspaces, totals, history, active, activity] = await Promise.all([
+  const [workspaces, archivedWorkspaces, totals, history, active, activity, subscriptions] = await Promise.all([
     db.prepare(`SELECT c.id,c.name,c.created_at,c.tracking_enabled,c.whatsapp_enabled,COALESCE(s.admin_enabled,0) AS calling_enabled,
       COALESCE(d.is_demo,0) AS demo FROM clients c LEFT JOIN voice_settings s ON s.client_id=c.id
       LEFT JOIN coaching_settings d ON d.client_id=c.id WHERE c.active=1 ORDER BY c.name COLLATE NOCASE,c.id`).all<Workspace>(),
@@ -84,12 +86,17 @@ export async function workspaceDashboard(selected: string | null, now = Date.now
           JOIN clients c ON c.id=a.client_id WHERE c.active=1 ${clientFilter}
         ${!selected ? "UNION ALL SELECT 'enquiry:'||id,'Website','enquiry_received',created_at FROM enquiries" : ""}
       ) ORDER BY created_at DESC,id DESC LIMIT 20`).bind(...scope, ...scope, ...scope).all<DashboardData["activity"][number]>(),
+    billing.ready ? db.prepare(`SELECT (SELECT COUNT(*) FROM clients c LEFT JOIN coaching_settings d ON d.client_id=c.id
+      WHERE c.active=1 AND COALESCE(d.is_demo,0)=0 AND ${subscribedSql("c.id", now)}) AS subscribed,
+      (SELECT COALESCE(SUM(amount-refunded),0) FROM subscription_payments WHERE live=?) AS paise`).bind(+billing.live)
+      .first<{ subscribed: number; paise: number }>() : null,
   ]);
   const chart = dates.map(date => ({ date, views: history.results.find(row => row.date === date)?.views ?? 0 }));
   return {
     workspaces: workspaces.results,
     archivedWorkspaces: archivedWorkspaces.results,
     totals: totals ?? { workspaces: 0, tracking: 0, whatsapp: 0, calling: 0, enquiries: 0 },
+    subscriptions: subscriptions ? { subscribed: subscriptions.subscribed, revenue: subscriptions.paise / 100, test: !billing.live } : undefined,
     pageViews: chart[6].views,
     activeVisitors: active?.total ?? 0,
     traffic: chart,

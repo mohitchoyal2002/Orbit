@@ -18,7 +18,11 @@ db.prepare('INSERT INTO memberships(id,client_id,email,user_id,active,created_at
 db.prepare('INSERT INTO memberships(id,client_id,email,user_id,active,created_at) VALUES(?,?,?,?,?,?)')
   .run('inactive-member', inactiveClient, 'archived@example.test', 'archived-id', 1, 1);
 globalThis.__subdomainDb = { prepare(query) {
-  const statement = (...args) => ({ async all() { return { results: db.prepare(query).all(...args).map(row => ({ ...row })) }; } });
+  const statement = (...args) => ({
+    async all() { return { results: db.prepare(query).all(...args).map(row => ({ ...row })) }; },
+    async first() { return db.prepare(query).get(...args) ?? null; },
+    async run() { return { meta: { changes: db.prepare(query).run(...args).changes } }; },
+  });
   return { bind: statement, ...statement() };
 } };
 
@@ -159,7 +163,7 @@ test('the subscription page is private and only the owner can preview unfinished
     privateResponse(response);
     return response.text();
   };
-  for (const preview of ['', '&preview=active', '&preview=locked']) {
+  for (const preview of ['', '&preview=active', '&preview=locked', '&preview=toString']) {
     const html = await read(page + preview, client);
     assert.match(html, /Client demo doesn’t have a subscription yet/);
     assert.match(html, /<nav class="workspace-tabs"/);
@@ -174,6 +178,10 @@ test('the subscription page is private and only the owner can preview unfinished
     assert.match(html, /<button[^>]*disabled=""[^>]*>Coming soon<\/button>/);
   }
   assert.match(await read(page + '&preview=active', owner), /has an active subscription/);
+  assert.match(await read(page + '&preview=pending', owner), /tries again once a day, up to 3 times/);
+  assert.match(await read(page + '&preview=paused', owner), /Autopay is paused in your UPI app/);
+  assert.match(await read(page + '&preview=ending', owner), /nothing more will be charged/);
+  assert.match(await read(page + '&preview=failed', owner), /all 3 retries failed/);
   const locked = await read(page + '&preview=locked', owner);
   assert.match(locked, /Subscribe to open your workspace/);
   assert.doesNotMatch(locked, /<nav class="workspace-tabs"/);

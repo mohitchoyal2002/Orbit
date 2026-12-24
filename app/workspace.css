@@ -19,6 +19,7 @@
 @media(hover:hover) and (pointer:fine) { .orbit-ui .workspace-nav .workspace-links .workspace-subscribe:hover { background: #573424; color: #fff; } }
 .orbit-ui .workspace-nav .workspace-plan { transition: background-color .15s ease,color .15s ease,scale .16s var(--ease-out); }
 .orbit-ui .workspace-nav .workspace-plan:active { scale: .97; }
+.workspace-plan-short { display: none; }
 
 /* Page header */
 .ws-header { display: flex; align-items: center; justify-content: space-between; gap: 16px 32px; flex-wrap: wrap; margin: 0 0 24px; }
@@ -175,7 +176,8 @@
   .orbit-ui .workspace-nav.workspace-nav { column-gap: 8px; }
   .orbit-ui .workspace-nav .workspace-links { gap: 8px; }
   .orbit-ui .workspace-nav .workspace-links .workspace-plan { padding: 0 11px; }
-  .orbit-ui .workspace-nav .workspace-plan svg { display: none; }
+  .orbit-ui .workspace-nav .workspace-plan svg, .workspace-plan-long { display: none; }
+  .workspace-plan-short { display: inline; }
   .orbit-ui .workspace-nav > .orbit-brand > span:last-child { font-size: 1.15rem; }
 }
 @media(max-width:389px) { .orbit-ui .workspace-nav > .orbit-brand > span:last-child { display: none; } }

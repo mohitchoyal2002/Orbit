@@ -9,7 +9,8 @@ Read this first if you are new to the project, whether you are a person or an AI
 | `AGENTS.md` | Commands, tests, architecture and coding rules |
 | `docs/PROJECT-CONTEXT.md` | Product background, brand, hosts, sign-in, privacy and AI calling history (written in September) |
 | `docs/whatsapp.md` | Client WhatsApp: Meta setup, rules, limits and costs |
-| `docs/CLIENT-OPERATIONS.md` | Leads, follow-ups, admin dashboard and subscription screens |
+| `docs/billing.md` | Subscriptions, UPI Autopay, retries, invoices, the lock and going live |
+| `docs/CLIENT-OPERATIONS.md` | Leads, follow-ups and admin dashboard |
 | `docs/DESIGN-MOTION.md` | Look, layout and motion rules |
 | `docs/ai-calling.md`, `docs/hybrid-calling.md` | AI calling and the separate `voice-gateway/` service |
 
@@ -35,7 +36,7 @@ OrbitFlow helps service businesses in India follow up on their enquiries. The ow
 
 ## Where things stand
 
-The live site runs commit `d938b14`, which another session merged and published on 24 December. It brought back tabs the owner had removed: Admissions, Team, Operations and CSV campaigns. The working tree removes them again. **That removal is not committed or live yet.** Do not run `git checkout`, `git clean`, `git stash` or `git reset` on uncommitted work.
+The tab removal is on `main` as commit `8f43720`, but the live site shows it only after the owner publishes it. The billing work is **not committed yet**. Do not run `git checkout`, `git clean`, `git stash` or `git reset` on uncommitted work.
 
 | Area | State |
 | --- | --- |
@@ -44,18 +45,22 @@ The live site runs commit `d938b14`, which another session merged and published 
 | Feature switches for each workspace | Built. AI tracking, WhatsApp and AI calling tabs show only when the admin turns them on |
 | WhatsApp for clients: connect, chats, templates, campaigns | Built and tested against a fake Meta. **No real Meta account has been connected and no real message sent** |
 | Monthly offer limit and Meta cost estimate | Built. Payment for extra offers does not exist |
-| Subscription page, daily prompt and admin totals | Screens only. **No payment is taken and nobody is locked out** |
+| Subscriptions with UPI Autopay, invoices and admin totals | Built and tried in Razorpay test mode. **No live payment yet.** Clients are locked out once the Razorpay keys are set |
 | AI calling | Older work with an unsolved delivery problem. See "AI calling" in `docs/PROJECT-CONTEXT.md` |
 
-The same commit renumbered the migrations: `0008_flippant_mindworm` came first on the live database, so the workspace and WhatsApp migrations are now `0009` to `0013`. The next one is `0014`.
+Commit `d938b14` renumbered the migrations: `0008_flippant_mindworm` came first on the live database, so the workspace and WhatsApp migrations are now `0009` to `0013`. Billing adds `0014_subscriptions`.
 
 ## What the owner decided
 
 **Plans**
 - Basic is ₹2,999 a month: enquiry inbox, follow-ups, AI tracking and WhatsApp marketing.
 - AI Premium is ₹5,999 a month: everything in Basic plus AI calling. It stays disabled as "Coming soon". Clients who already have AI calling keep it until Premium opens.
-- Payment will use Razorpay. The owner will create the account.
-- Once payment works, the workspace opens only for subscribers. A prompt to subscribe shows once a day.
+- Payment uses Razorpay with UPI Autopay only, charged every month.
+- A failed payment is tried again every day, then the subscription is cancelled. The owner asked for five retries, but UPI allows three.
+- Clients can download every invoice as a PDF from "Manage subscription".
+- WhatsApp and AI tracking turn on by themselves with the first payment. The admin can turn them off.
+- The invoice shows only "OrbitFlow" as the seller for now. The owner will decide later about a business name, address and GSTIN.
+- The workspace opens only for subscribers. The owner can open every workspace without a subscription. A prompt to subscribe shows once a day.
 - Admin shows subscribed clients, clients without a subscription and total revenue.
 
 **Client menu**
@@ -78,19 +83,18 @@ The same commit renumbered the migrations: `0008_flippant_mindworm` came first o
 
 | # | Task | Who | Waiting for |
 | --- | --- | --- | --- |
-| 1 | Commit, push and publish the tab removal | Owner decides | Owner's go-ahead |
+| 1 | Publish the tab removal | Owner | Commit `8f43720` is on `main` |
 | 2 | Create the Meta app, verify the business, pass App Review | Owner | Steps in `docs/whatsapp.md` |
 | 3 | Set the five `ORBIT_META_*` values and test with a real number | Owner and agent | Task 2 |
 | 4 | Create the Razorpay account | Owner | Done. Test keys go only in the local `.env` |
-| 5 | Connect billing, then lock workspaces without a subscription | Agent | Task 4. Steps are at the end of "Subscription" in `docs/CLIENT-OPERATIONS.md` |
-| 6 | Release billing with its migration | Owner and agent | Task 5 |
+| 5 | Commit and publish billing with migration `0014` | Owner decides | Owner's go-ahead |
+| 6 | Set live keys and the webhook, then try one live payment | Owner and agent | Task 5. Steps are in `docs/billing.md` |
 | 7 | Schedule `/api/runner` | Agent | Owner's go-ahead |
 | 8 | Apply to become a Solution Partner, then share the credit line with clients | Owner, then agent | Meta's approval |
 
 About task 7: the GitHub workflow calls only `/api/voice/runner`. Nothing calls `/api/runner` on a schedule, so queued follow-ups, alert emails and recurring reports can wait. Client campaigns also move forward on every successful request to `/api/whatsapp` and every Meta webhook.
 
 **Questions the owner has not answered**
-- Should WhatsApp and AI tracking turn on by themselves when a client buys Basic? The suggestion was yes, with the admin able to turn them off.
 - Should the workflow controls (on or off, retry, "Process due runs") move to the admin dashboard?
 
 **Not in this version:** scheduled campaigns, sending photos or files, and editing an existing WhatsApp template.
@@ -100,7 +104,7 @@ About task 7: the GitHub workflow calls only `/api/voice/runner`. Nothing calls 
 - **Provider requests:** use `redirect: "manual"`. Cloudflare Workers reject `redirect: "error"`. Several older WhatsApp, HubSpot, email and AI requests used it and probably failed live. They are fixed here but not checked live.
 - **Several sessions:** other AI sessions also push to GitHub and publish. Run `git fetch` and compare with `origin/main` before starting.
 - **D1 search:** patterns for `LIKE` over 50 bytes fail, and a Hindi name can pass that. Use `instr`, as in `lib/whatsapp-messages.ts`.
-- **Missing migrations:** without `0008` to `0013`, the client and admin pages fail.
+- **Missing migrations:** without `0008` to `0014`, the client and admin pages fail.
 - **Local migrations:** Wrangler did not run on the owner's machine because its GLIBC is too old. The last three were applied to the SQLite file under `.wrangler/state` with Node's `node:sqlite`, then recorded in `d1_migrations`. Back up the file first.
 - **Local sign-in:** `npm run dev` accepts only Google sign-in on `http://localhost:5173`. To look at private pages without it, the earlier work served `dist/` from a small Node server with an in-memory database, a stub for `cloudflare:workers`, fake Meta replies and the test identity headers. It was kept in `/tmp/opencode/preview`, outside the repository, and may be gone.
 - **Builds:** several suites and that preview read `dist/`. Do not build while one of them is running.

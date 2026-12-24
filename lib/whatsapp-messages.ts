@@ -1,5 +1,6 @@
 import { database } from "@/db/connection";
 import { HttpError } from "@/lib/operations-access";
+import { workspaceOpenSql } from "@/lib/subscription-access";
 import { monthStart, offerAllowance, offerLimit, offersAllowed, offerSent, reachable } from "@/lib/whatsapp";
 import { graph, MetaError, raiseAccountProblem, unseal } from "@/lib/whatsapp-meta";
 import { accountProblem, fillTemplate, offerShortage, REPLY_WINDOW, templateVariables, type WhatsAppChat, type WhatsAppMessage } from "@/lib/whatsapp-shared";
@@ -165,6 +166,7 @@ type Recipient = { id: string; name: string; phone: string | null; user_id: stri
 
 // Sends a small, claimed batch. Requests, webhooks and the scheduled runner all call it, so a campaign
 // keeps moving without a browser tab. A send without a clear answer is never repeated.
+// A single message was just sent by someone with access, so it also leaves a locked workspace the studio owner has open.
 export async function processWhatsApp({ client, message }: { client?: string; message?: string } = {}, transport: typeof fetch = fetch) {
   const db = database(), now = Date.now(), claim = crypto.randomUUID();
   await db.batch([
@@ -179,7 +181,7 @@ export async function processWhatsApp({ client, message }: { client?: string; me
   ]);
   const claimed = (await db.prepare(`UPDATE whatsapp_messages SET status='sending',claim_token=?,lease_until=?,attempts=attempts+1,send_at=?,updated_at=? WHERE status IN ('queued','retry') AND id IN (
       SELECT m.id FROM whatsapp_messages m JOIN clients c ON c.id=m.client_id JOIN whatsapp_accounts a ON a.client_id=m.client_id LEFT JOIN whatsapp_campaigns g ON g.id=m.campaign_id
-      WHERE m.status IN ('queued','retry') AND m.send_at<=? AND c.active=1 AND c.whatsapp_enabled=1 AND a.status='connected' AND a.token IS NOT NULL
+      WHERE m.status IN ('queued','retry') AND m.send_at<=? AND c.active=1 AND c.whatsapp_enabled=1 AND a.status='connected' AND a.token IS NOT NULL${message ? "" : ` AND ${workspaceOpenSql("m.client_id", now)}`}
         AND (m.campaign_id IS NULL OR g.status='sending')${client ? " AND m.client_id=?" : ""}${message ? " AND m.id=?" : ""}
       ORDER BY m.campaign_id IS NOT NULL,m.send_at,m.id LIMIT ${BATCH}) RETURNING id,client_id,contact_id,campaign_id,kind,body,template,attempts,created_at`)
     .bind(claim, now + 2 * 60000, now, now, now, ...(client ? [client] : []), ...(message ? [message] : [])).all<Claimed>()).results;
