@@ -43,3 +43,6 @@ next-env.d.ts
 /work/
 
 /voice-gateway/node_modules/
+
+# Database exports hold customer data
+orbitflow-*.sql
