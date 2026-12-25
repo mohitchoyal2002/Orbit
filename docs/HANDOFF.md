@@ -10,6 +10,7 @@ Read this first if you are new to the project, whether you are a person or an AI
 | `docs/PROJECT-CONTEXT.md` | Product background, brand, hosts, sign-in, privacy and AI calling history (written in September) |
 | `docs/whatsapp.md` | Client WhatsApp: Meta setup, rules, limits and costs |
 | `docs/billing.md` | Subscriptions, UPI Autopay, retries, invoices, the lock and going live |
+| `docs/cloudflare.md` | Moving from ChatGPT Sites to the owner's Cloudflare account, step by step |
 | `docs/CLIENT-OPERATIONS.md` | Leads, follow-ups and admin dashboard |
 | `docs/DESIGN-MOTION.md` | Look, layout and motion rules |
 | `docs/ai-calling.md`, `docs/hybrid-calling.md` | AI calling and the separate `voice-gateway/` service |
@@ -29,6 +30,7 @@ OrbitFlow helps service businesses in India follow up on their enquiries. The ow
 ## Working with the owner
 
 - The owner writes in Hinglish. Reply in simple Hinglish, in Roman script. Code, docs and the site itself stay in English.
+- Sign-in is Google only. The owner removed ChatGPT sign-in on 25 December 2026.
 - Use the design skills by Emil Kowalski (<https://github.com/emilkowalski/skills>) for interface work, and follow `docs/DESIGN-MOTION.md`. Admin is light, the client workspace is dark, and the accent is `#ff8a5f`.
 - Check interface changes in a real browser from 320px to 1440px wide.
 - Never invent clients, numbers, prices or results. Show zero when there is nothing to count.
@@ -36,7 +38,9 @@ OrbitFlow helps service businesses in India follow up on their enquiries. The ow
 
 ## Where things stand
 
-The live site runs commit `8163cea`, with the tab removal and billing. The owner chose to run it with Razorpay **test** keys for now, so no real money is charged and any client can subscribe without paying. Do not run `git checkout`, `git clean`, `git stash` or `git reset` on uncommitted work.
+The live site runs on ChatGPT Sites. The owner chose to move it to their own Cloudflare account; the code is ready and nothing is deployed there yet.
+
+The last checked live version was commit `8163cea`, with the tab removal and billing. The lock switch is pushed as `f0b1545`. The owner chose to run it with Razorpay **test** keys for now, so no real money is charged and any client can subscribe without paying. Do not run `git checkout`, `git clean`, `git stash` or `git reset` on uncommitted work.
 
 | Area | State |
 | --- | --- |
@@ -87,12 +91,13 @@ Commit `d938b14` renumbered the migrations: `0008_flippant_mindworm` came first 
 | 2 | Create the Meta app, verify the business, pass App Review | Owner | Steps in `docs/whatsapp.md` |
 | 3 | Set the five `ORBIT_META_*` values and test with a real number | Owner and agent | Task 2 |
 | 4 | Create the Razorpay account | Owner | Done. Test keys go only in the local `.env` |
-| 5 | Commit and publish the lock switch with migration `0015` | Owner decides | Owner's go-ahead |
+| 5 | Publish the lock switch with migration `0015` on Sites, together with the Google-only sign-in and the export | Owner | Commit of the Cloudflare work |
 | 6 | Replace the test keys with live keys, then try one live payment. Webhooks exist in both Razorpay modes with the same secret | Owner and agent | Task 5. Steps are in `docs/billing.md` |
-| 7 | Schedule `/api/runner` | Agent | Owner's go-ahead |
-| 8 | Apply to become a Solution Partner, then share the credit line with clients | Owner, then agent | Meta's approval |
+| 7 | Schedule every background task | Agent | Approved. Built as a Cloudflare cron, which starts with task 8 |
+| 8 | Move to Cloudflare | Owner and agent | Steps in `docs/cloudflare.md` |
+| 9 | Apply to become a Solution Partner, then share the credit line with clients | Owner, then agent | Meta's approval |
 
-About task 7: the GitHub workflow calls only `/api/voice/runner`. Nothing calls `/api/runner` on a schedule, so queued follow-ups, alert emails and recurring reports can wait. Client campaigns also move forward on every successful request to `/api/whatsapp` and every Meta webhook.
+About task 7: on Sites, the GitHub workflow calls only `/api/voice/runner`, so queued follow-ups, alert emails and recurring reports can wait there. On Cloudflare, `runAll` in `lib/runner.ts` runs everything. Work that was due over 24 hours ago is held as `waited_too_long` instead of being sent, and the owner can retry it. Client campaigns also move forward on every successful request to `/api/whatsapp` and every Meta webhook.
 
 **Questions the owner has not answered**
 - Should the workflow controls (on or off, retry, "Process due runs") move to the admin dashboard?
@@ -105,8 +110,8 @@ About task 7: the GitHub workflow calls only `/api/voice/runner`. Nothing calls 
 - **Several sessions:** other AI sessions also push to GitHub and publish. Run `git fetch` and compare with `origin/main` before starting.
 - **D1 search:** patterns for `LIKE` over 50 bytes fail, and a Hindi name can pass that. Use `instr`, as in `lib/whatsapp-messages.ts`.
 - **Missing migrations:** without `0008` to `0015`, the client and admin pages fail.
-- **Local migrations:** Wrangler did not run on the owner's machine because its GLIBC is too old. The last three were applied to the SQLite file under `.wrangler/state` with Node's `node:sqlite`, then recorded in `d1_migrations`. Back up the file first.
-- **Local sign-in:** `npm run dev` accepts only Google sign-in on `http://localhost:5173`. To look at private pages without it, the earlier work served `dist/` from a small Node server with an in-memory database, a stub for `cloudflare:workers`, fake Meta replies and the test identity headers. It was kept in `/tmp/opencode/preview`, outside the repository, and may be gone.
+- **Local migrations:** Wrangler's local simulator does not run on the owner's machine because its GLIBC is too old. Remote commands such as `deploy` and `d1 execute --remote` do run. The last three were applied to the SQLite file under `.wrangler/state` with Node's `node:sqlite`, then recorded in `d1_migrations`. Back up the file first.
+- **Local sign-in:** `npm run dev` accepts only Google sign-in on `http://localhost:5173`. To look at private pages without it, the earlier work served `dist/` from a small Node server with an in-memory database, a stub for `cloudflare:workers`, fake Meta replies and a test Google session. It was kept in `/tmp/opencode/preview`, outside the repository, and may be gone.
 - **Builds:** several suites and that preview read `dist/`. Do not build while one of them is running.
 - **Test output:** a failing suite can print the whole bundle. Shorten the lines, for example with `| cut -c1-260`.
 - **Real sends:** never send a real message or place a real call in a test.

@@ -57,7 +57,9 @@ export default defineConfig(async () => {
       cloudflare({
         viteEnvironment: { name: "rsc", childEnvironments: ["ssr"] },
         inspectorPort: false,
-        config: localBindingConfig,
+        ...(process.env.ORBIT_HOST === "cloudflare"
+          ? { configPath: "./cloudflare/wrangler.jsonc" }
+          : { config: localBindingConfig }),
       }),
     ],
   };

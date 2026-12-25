@@ -1,0 +1,23 @@
+{
+  // Used only by scripts/deploy-cloudflare.sh. Local development and ChatGPT Sites use vite.config.ts.
+  "name": "orbitflow",
+  "main": "../worker/index.ts",
+  "compatibility_date": "2026-05-15",
+  "compatibility_flags": ["nodejs_compat"],
+  // The test address. Set this to false when the real domains move here.
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "assets": { "binding": "ASSETS" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "orbitflow",
+      "database_id": "9a28c4da-0e3d-4dfa-8567-daa6d005bb3d",
+      "migrations_dir": "../drizzle"
+    }
+  ],
+  // Keep this empty until the real domains move here, or both sites could place the same call.
+  // Then use ["*/5 * * * *"] and remove .github/workflows/voice-runner.yml.
+  "triggers": { "crons": [] }
+}
