@@ -3,12 +3,13 @@ import test from 'node:test';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync,readdirSync} from 'node:fs';
 import {build} from 'esbuild';
+import {googleEnv,signedIn} from './google-session.mjs';
 
 const sql=new DatabaseSync(':memory:');sql.exec('PRAGMA foreign_keys=ON');
 for(const f of readdirSync(new URL('../drizzle/',import.meta.url)).filter(f=>f.endsWith('.sql')).sort())sql.exec(readFileSync(new URL('../drizzle/'+f,import.meta.url),'utf8'));
 function prepare(query){let values=[];return{bind(...v){values=v;return this},async first(){return sql.prepare(query).get(...values)||null},async all(){return{results:sql.prepare(query).all(...values),success:true}},async run(){return{meta:{changes:sql.prepare(query).run(...values).changes},success:true}}}}
 const db={prepare,async batch(rows){sql.exec('BEGIN');try{const out=[];for(const row of rows)out.push(await row.all());sql.exec('COMMIT');return out}catch(e){sql.exec('ROLLBACK');throw e}}};
-globalThis.__widgetEnv={DB:db,ORBIT_RATE_LIMIT_SALT:'test-salt-32-characters-not-production',ORBIT_ADMIN_EMAIL:'owner@gmail.com'};
+globalThis.__widgetEnv={DB:db,...googleEnv,ORBIT_RATE_LIMIT_SALT:'test-salt-32-characters-not-production',ORBIT_ADMIN_EMAIL:'owner@gmail.com'};
 globalThis.__widgetHeaders=new Headers();
 const result=await build({stdin:{contents:'export * as widget from "./lib/widget.ts";export { workspaceDashboard } from "./lib/workspaces.ts";export * as tracking from "./app/api/tracking/route.ts";export * as shared from "./lib/widget-shared.ts";export * as google from "./lib/google-auth.ts";export * as paths from "./lib/auth-paths.ts";export * as access from "./lib/operations-access.ts";',resolveDir:new URL('..',import.meta.url).pathname},bundle:true,write:false,format:'esm',platform:'node',target:'node24',plugins:[{name:'test-platform',setup(b){b.onResolve({filter:/^(cloudflare:workers|next\/headers|next\/navigation)$/},a=>({path:a.path,namespace:'test'}));b.onLoad({filter:/.*/,namespace:'test'},a=>({contents:a.path==='cloudflare:workers'?'export const env=globalThis.__widgetEnv;':a.path==='next/headers'?'export async function headers(){return globalThis.__widgetHeaders}':'export function redirect(){throw Error("Unexpected redirect")}',loader:'js'}))}}]});
 const {widget,tracking,shared,google,paths,access,workspaceDashboard}=await import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].text).toString('base64'));
@@ -18,7 +19,7 @@ const post=(site,data,o=origin)=>widget.handleWidget(new Request(api+'/api/widge
 const consent=(key=crypto.randomUUID())=>({action:'consent',analytics:true,version:shared.WIDGET_CONSENT_VERSION,visitorKey:key,sessionId:crypto.randomUUID(),attribution:{source:'demo',campaign:'summer',referrer:'google.com'},device:'desktop'});
 const event=(more={})=>({id:crypto.randomUUID(),type:'page_view',path:'/courses/mern?email=hidden@example.test',at:Date.now(),properties:{},...more});
 const enquiry=(more={})=>({action:'lead',requestId:crypto.randomUUID(),name:'Demo Student',phone:'9876543210',email:'',course:'mern',contactConsent:true,whatsappConsent:false,version:shared.WIDGET_CONSENT_VERSION,startedAt:Date.now()-5000,website:'',...more});
-const login=(email='owner@gmail.com',id='owner')=>globalThis.__widgetHeaders=new Headers({'oai-authenticated-user-email':email,'oai-authenticated-user-id':id});
+const login=(email='owner@gmail.com',id='owner')=>globalThis.__widgetHeaders=signedIn(sql,email,id);
 const report=(site,query='')=>tracking.GET(new Request(admin+'/api/tracking?site='+site+query));
 
 test('widget captures only consented activity and isolates each coaching site',async t=>{
@@ -74,12 +75,32 @@ const certs=async()=>Response.json({keys:[jwk]});
 function configure(){globalThis.__widgetEnv.ORBIT_GOOGLE_CLIENT_ID=clientId;globalThis.__widgetEnv.ORBIT_GOOGLE_CLIENT_SECRET='local-test-only';}
 
 test('Google sign-in binds identity, browser, origin and authorization separately',async t=>{
- await t.test('a missing provider is unavailable and redirect targets cannot escape the site',async()=>{assert.equal((await google.startGoogle(new Request(admin+'/api/auth/google/start'))).headers.get('location'),'/login?error=google-unavailable');for(const v of ['//evil.test','/\\evil.test','https://evil.test','/api/auth/google/start','/login'])assert.equal(paths.safeReturnPath(v),'/');assert.equal(paths.safeReturnPath('/tracking?days=7'),'/tracking?days=7');});
+ await t.test('a missing provider is unavailable and redirect targets cannot escape the site',async()=>{delete globalThis.__widgetEnv.ORBIT_GOOGLE_CLIENT_ID;assert.equal((await google.startGoogle(new Request(admin+'/api/auth/google/start'))).headers.get('location'),'/login?error=google-unavailable');for(const v of ['//evil.test','/\\evil.test','https://evil.test','/api/auth/google/start','/login'])assert.equal(paths.safeReturnPath(v),'/');assert.equal(paths.safeReturnPath('/tracking?days=7'),'/tracking?days=7');});
  await t.test('signed claims require correct issuer, audience, nonce, freshness and verified email',async()=>{configure();assert.equal((await google.verifyGoogleIdToken(await jwt('nonce'),'nonce',clientId,certs)).id,'google:12345678');for(const changes of [{iss:'evil'},{aud:'another-app'},{nonce:'wrong'},{exp:0},{email_verified:false},{email:'owner@unmanaged.test'}])await assert.rejects(google.verifyGoogleIdToken(await jwt('nonce',changes),'nonce',clientId,certs));const token=await jwt('nonce');await assert.rejects(google.verifyGoogleIdToken(token.slice(0,-8)+'invalid!','nonce',clientId,certs));});
  await t.test('a full exchange uses PKCE, single-use browser state and a host-only session',async()=>{const r=await google.startGoogle(new Request(admin+'/api/auth/google/start?return_to=%2Ftracking')),url=new URL(r.headers.get('location')),flowCookie=r.headers.getSetCookie()[0].split(';')[0];assert.equal(url.hostname,'accounts.google.com');assert.equal(url.searchParams.get('code_challenge_method'),'S256');assert.equal(url.searchParams.get('scope'),'openid email profile');const state=url.searchParams.get('state'),nonce=url.searchParams.get('nonce');let exchanges=0;const fetcher=async(u,o)=>{if(u.includes('/certs'))return certs();exchanges++;assert.ok(o.body.get('code_verifier'));assert.equal(o.body.get('redirect_uri'),admin+'/api/auth/google/callback');return Response.json({id_token:await jwt(nonce)});};const callback=cookie=>new Request(admin+'/api/auth/google/callback?state='+state+'&code=test-code',{headers:{cookie}});
  assert.match((await google.finishGoogle(callback(''),fetcher)).headers.get('location'),/error/);assert.equal(exchanges,0);
  const done=await google.finishGoogle(callback(flowCookie),fetcher);assert.equal(done.headers.get('location'),'/tracking');const setCookie=done.headers.getSetCookie().find(s=>s.startsWith('__Host-orbitflow_session='));assert.match(setCookie,/HttpOnly; Secure; SameSite=Lax/);assert.ok(!setCookie.includes('Domain='));const session=setCookie.split(';')[0];assert.equal((await google.googleUser(new Headers({cookie:session,'x-orbit-site-host':'admin.orbitflow.work'}))).email,'owner@gmail.com');assert.equal(await google.googleUser(new Headers({cookie:session,'x-orbit-site-host':'app.orbitflow.work'})),null);assert.match((await google.finishGoogle(callback(flowCookie),fetcher)).headers.get('location'),/error/);assert.equal(exchanges,1);
  globalThis.__widgetHeaders=new Headers({cookie:session,'x-orbit-site-host':'admin.orbitflow.work'});assert.equal((await access.ownerAccess()).owner,true);
  assert.equal((await google.signOutGoogle(new Request(admin+'/api/auth/signout',{method:'POST',headers:{cookie:session,origin:'https://evil.test'}}))).status,403);assert.equal((await google.signOutGoogle(new Request(admin+'/api/auth/signout',{method:'POST',headers:{cookie:session,origin:admin}}))).status,303);assert.equal(await google.googleUser(new Headers({cookie:session,'x-orbit-site-host':'admin.orbitflow.work'})),null);
+ });
+ await t.test('identity headers from a browser never sign anyone in',async()=>{
+  configure();
+  globalThis.__widgetHeaders=new Headers({'oai-authenticated-user-email':'owner@gmail.com','oai-authenticated-user-id':'owner','x-orbit-site-host':'admin.orbitflow.work'});
+  await assert.rejects(access.ownerAccess(),{status:401});
+ });
+ await t.test('a workers.dev address can sign people in only when it is the configured test address',async()=>{
+  configure();
+  const test='https://orbitflow.example.workers.dev',start=origin=>google.startGoogle(new Request(origin+'/api/auth/google/start'));
+  const headers=signedIn(sql,'owner@gmail.com','google:owner','orbitflow.example.workers.dev');
+  assert.match((await start(test)).headers.get('location'),/error=try-again/);
+  assert.equal(await google.googleUser(headers),null);
+  globalThis.__widgetEnv.ORBIT_TEST_ORIGIN=test;
+  try{
+   assert.equal(new URL((await start(test)).headers.get('location')).searchParams.get('redirect_uri'),test+'/api/auth/google/callback');
+   assert.equal((await google.googleUser(headers)).email,'owner@gmail.com');
+   assert.match((await start('https://orbitflow.attacker.workers.dev')).headers.get('location'),/error=try-again/);
+   globalThis.__widgetEnv.ORBIT_TEST_ORIGIN='https://attacker.example';
+   assert.match((await start('https://attacker.example')).headers.get('location'),/error=try-again/);
+  }finally{delete globalThis.__widgetEnv.ORBIT_TEST_ORIGIN;}
  });
 });

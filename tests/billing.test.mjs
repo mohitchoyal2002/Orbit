@@ -4,6 +4,7 @@ import test from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync, readdirSync } from 'node:fs';
 import { build } from 'esbuild';
+import { googleEnv, signedIn } from './google-session.mjs';
 
 const sqlite = new DatabaseSync(':memory:');
 sqlite.exec('PRAGMA foreign_keys = ON');
@@ -25,7 +26,7 @@ const db = { prepare, async batch(statements) {
 } };
 const keySecret = 'key-secret-for-tests-only', hookSecret = 'webhook-secret-for-tests-only';
 const testKeys = { ORBIT_RAZORPAY_KEY_ID: 'rzp_test_FakeKey000001', ORBIT_RAZORPAY_KEY_SECRET: keySecret, ORBIT_RAZORPAY_WEBHOOK_SECRET: hookSecret };
-const env = globalThis.__billingEnv = { DB: db, ORBIT_ADMIN_EMAIL: 'owner@example.test', ...testKeys };
+const env = globalThis.__billingEnv = { DB: db, ORBIT_ADMIN_EMAIL: 'owner@example.test', ...googleEnv, ...testKeys };
 globalThis.__billingHeaders = new Headers();
 const built = await build({
   stdin: { contents: `export * as api from "./app/api/subscription/route.ts"; export * as hook from "./app/api/subscription/webhook/route.ts"; export * as invoice from "./app/api/subscription/invoice/route.ts";
@@ -75,7 +76,7 @@ function charge(id, payment, end = Date.now() + 30 * DAY, status = 'active') {
 }
 
 const origin = 'https://orbit.example', count = table => sqlite.prepare(`SELECT COUNT(*) n FROM ${table}`).get().n;
-const auth = (email = 'client@example.test', id = 'member') => { globalThis.__billingHeaders = email ? new Headers({ 'oai-authenticated-user-email': email, 'oai-authenticated-user-id': id }) : new Headers(); };
+const auth = (email = 'client@example.test', id = 'member') => { globalThis.__billingHeaders = email ? signedIn(sqlite, email, id) : new Headers(); };
 const owner = () => auth('owner@example.test', 'owner');
 const call = (route, payload, headers = {}) => route.POST(new Request(`${origin}/api/test`, { method: 'POST', headers: { 'content-type': 'application/json', origin, ...headers }, body: JSON.stringify(payload) }));
 const read = (route, client) => route.GET(new Request(`${origin}/api/test?client=${client}`));

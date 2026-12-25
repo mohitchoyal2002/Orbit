@@ -39,7 +39,7 @@
 .orbit-ui .tiny-note { font-size: .75rem; letter-spacing: .07em; }
 
 /* Action families: magnetic primary, border-fill secondary, directional text links. */
-.orbit-ui :is(.button,[data-slot=button],.nav-cta,.auth-chatgpt,.wt-link-button,.demo-reply) {
+.orbit-ui :is(.button,[data-slot=button],.nav-cta,.wt-link-button,.demo-reply) {
   border-radius: 999px; min-height: 46px; font-size: .875rem; font-weight: 600;
   transition: color .15s ease,background-color .15s ease,border-color .15s ease,box-shadow .15s ease,scale .16s var(--ease-out),transform .25s var(--ease-out);
 }
@@ -253,10 +253,6 @@
 .orbit-ui .auth-label { color: #9f3b1d; font-weight: 600; }
 .orbit-ui .auth-google { border-radius: 999px; min-height: 54px; font-family: Arial,sans-serif; transition: border-color .25s,box-shadow .25s; }
 @media(hover:hover) and (pointer:fine) { .orbit-ui .auth-google:hover:not(:disabled) { border-color: #343942; box-shadow: 0 4px 14px #0001; } }
-.orbit-ui .auth-chatgpt { background: #191c20; color: #f5f6f7; border: 0; }
-@media(hover:hover) and (pointer:fine) { .orbit-ui .auth-chatgpt:hover { background: #343a42; } }
-.orbit-ui .auth-divider { color: #676e78; }
-.orbit-ui .auth-divider::before,.orbit-ui .auth-divider::after { background: #17191c20; }
 .orbit-ui .auth-access { border-color: #17191c20; }
 .orbit-ui .auth-access p,.orbit-ui .auth-card .auth-privacy { color: #626b77; font-size: .8125rem; }
 .orbit-ui .auth-access svg { color: #ae4525; }

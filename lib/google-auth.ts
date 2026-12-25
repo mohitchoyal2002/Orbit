@@ -4,6 +4,8 @@ import { safeReturnPath } from "./auth-paths";
 
 const SESSION_COOKIE = "__Host-orbitflow_session", FLOW_COOKIE = "__Host-orbitflow_oauth", MAX_SESSION = 7 * 86400000;
 const origins = new Set(["https://admin.orbitflow.work", "https://app.orbitflow.work", "https://www.orbitflow.work", "https://orbit-automation-studio.mohitchoyal2002.chatgpt.site"]);
+// The Cloudflare test address can sign people in only while ORBIT_TEST_ORIGIN names it exactly.
+const knownOrigin = (origin:string) => origins.has(origin) || (/^https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev$/.test(origin) && origin === runtimeConfig().ORBIT_TEST_ORIGIN);
 const localOrigin = "http://localhost:5173";
 const localOAuthEnabled = import.meta.env?.DEV === true;
 const bytes = (v:string) => new TextEncoder().encode(v);
@@ -24,7 +26,7 @@ function response(location:string,cookies:string[]=[]) {
 }
 function trustedOrigin(request:Request) {
   const origin=new URL(request.url).origin;
-  if(!origins.has(origin)&&!(localOAuthEnabled&&origin===localOrigin))throw Error("Unsupported login origin");
+  if(!knownOrigin(origin)&&!(localOAuthEnabled&&origin===localOrigin))throw Error("Unsupported login origin");
   return origin;
 }
 async function rateLimit(request:Request,origin:string) {
@@ -107,7 +109,7 @@ export async function googleUser(headers:Headers) {
   const hostname=headers.get("x-orbit-site-host");
   const local=localOAuthEnabled&&hostname==="localhost";
   const origin=local?localOrigin:"https://"+hostname;
-  if(!local&&!origins.has(origin))return null;
+  if(!local&&!knownOrigin(origin))return null;
   const row=await database().prepare("SELECT user_id,email,full_name FROM google_auth_sessions WHERE id=? AND origin=? AND expires_at>?").bind(await digest(raw),origin,Date.now()).first<{user_id:string;email:string;full_name:string|null}>();
   return row?{id:row.user_id,email:row.email,fullName:row.full_name,displayName:row.full_name||row.email}:null;
 }
@@ -116,5 +118,5 @@ export async function signOutGoogle(request:Request) {
   if(request.headers.get("origin")!==origin)return new Response("Please sign out from your workspace.",{status:403});
   const raw=readAuthCookie(request.headers,SESSION_COOKIE);
   if(raw)await database().prepare("DELETE FROM google_auth_sessions WHERE id=? AND origin=?").bind(await digest(raw),origin).run();
-  return response(origin===localOrigin?"/signed-out":"/signout-with-chatgpt?return_to=%2Fsigned-out",[cookie(SESSION_COOKIE,"",0),cookie(FLOW_COOKIE,"",0)]);
+  return response("/signed-out",[cookie(SESSION_COOKIE,"",0),cookie(FLOW_COOKIE,"",0)]);
 }

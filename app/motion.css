@@ -128,7 +128,7 @@ html { -webkit-tap-highlight-color:transparent; -webkit-text-size-adjust:100%; t
 .orbit-ui :is(button,[role=tab],.button,.nav-cta) { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
 .orbit-ui :is(.admin-primary,.admin-secondary,.admin-danger,.admin-icon,.admin-restore,.admin-inbox-filters button,.ws-open,.round-link,.auth-google) { transition:background-color .15s ease,border-color .15s ease,color .15s ease,scale .16s var(--ease-out); }
 .orbit-ui .admin-support-actions > * { transition:background-color .15s ease,scale .16s var(--ease-out); }
-.orbit-ui :is(.button,[data-slot=button],.nav-cta,.wt-link-button,.auth-google,.auth-chatgpt,.demo-reply,.cta-circle,.round-link,.ws-open,.admin-primary,.admin-secondary,.admin-danger,.admin-icon,.admin-restore,.admin-support-actions > *):active:not(:disabled) { scale:.97; }
+.orbit-ui :is(.button,[data-slot=button],.nav-cta,.wt-link-button,.auth-google,.demo-reply,.cta-circle,.round-link,.ws-open,.admin-primary,.admin-secondary,.admin-danger,.admin-icon,.admin-restore,.admin-support-actions > *):active:not(:disabled) { scale:.97; }
 .orbit-ui .admin-inbox-filters button:active { scale:.985; }
 .orbit-ui :is([data-slot=tabs-trigger],[data-slot=accordion-trigger],[data-slot=switch]) { transition-property:color,background-color,border-color,box-shadow; transition-duration:.15s; }
 .orbit-ui [data-slot=accordion-content] { animation-duration:.22s; animation-timing-function:var(--ease-out); }

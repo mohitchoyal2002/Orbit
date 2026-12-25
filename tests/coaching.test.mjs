@@ -3,15 +3,16 @@ import test from 'node:test';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync,readdirSync} from 'node:fs';
 import {build} from 'esbuild';
+import { googleEnv, signedIn } from './google-session.mjs';
 
 const sqlite=new DatabaseSync(':memory:');sqlite.exec('PRAGMA foreign_keys=ON');
 for(const f of readdirSync(new URL('../drizzle/',import.meta.url)).filter(f=>f.endsWith('.sql')).sort())sqlite.exec(readFileSync(new URL('../drizzle/'+f,import.meta.url),'utf8'));
 function prepare(sql){let values=[];return{bind(...args){values=args;return this},async first(){return sqlite.prepare(sql).get(...values)||null},async all(){return{results:sqlite.prepare(sql).all(...values),success:true}},async run(){return{meta:{changes:sqlite.prepare(sql).run(...values).changes},success:true}}}}
 const db={prepare,async batch(stmts){sqlite.exec('BEGIN');try{const rows=[];for(const s of stmts)rows.push(await s.all());sqlite.exec('COMMIT');return rows}catch(e){sqlite.exec('ROLLBACK');throw e}}};
-globalThis.__coachingEnv={DB:db,ORBIT_ADMIN_EMAIL:'owner@example.test'};globalThis.__coachingHeaders=new Headers();
+globalThis.__coachingEnv={DB:db,ORBIT_ADMIN_EMAIL:'owner@example.test',...googleEnv};globalThis.__coachingHeaders=new Headers();
 const built=await build({stdin:{contents:'export * as api from "./app/api/coaching/route.ts";export * as intake from "./app/api/coaching/intake/[client]/route.ts"; export * as webhooks from "./app/api/coaching/whatsapp/[client]/route.ts";export * as engine from "./lib/coaching.ts";export * as whatsapp from "./lib/coaching-whatsapp.ts";export * as gemini from "./lib/coaching-gemini.ts";export * as csv from "./lib/coaching-csv.ts";export * as core from "./lib/workflow-engine.ts";',resolveDir:new URL('..',import.meta.url).pathname},bundle:true,write:false,format:'esm',platform:'node',target:'node24',plugins:[{name:'platform',setup(b){b.onResolve({filter:/^(cloudflare:workers|next\/headers|next\/navigation)$/},a=>({path:a.path,namespace:'test'}));b.onLoad({filter:/.*/,namespace:'test'},a=>({contents:a.path==='cloudflare:workers'?'export const env=globalThis.__coachingEnv;':a.path==='next/headers'?'export async function headers(){return globalThis.__coachingHeaders}':'export function redirect(){throw Error("Unexpected API redirect")}',loader:'js'}))}}]});
 const {api,intake,engine,whatsapp,webhooks,gemini,csv,core}=await import('data:text/javascript;base64,'+Buffer.from(built.outputFiles[0].text).toString('base64'));
-const auth=(email='owner@example.test',id='owner')=>globalThis.__coachingHeaders=new Headers({'oai-authenticated-user-id':id,'oai-authenticated-user-email':email});
+const auth=(email='owner@example.test',id='owner')=>globalThis.__coachingHeaders=signedIn(sqlite,email,id);
 const post=(payload,origin='https://orbit.example')=>api.POST(new Request('https://orbit.example/api/coaching',{method:'POST',headers:{'content-type':'application/json',origin},body:JSON.stringify(payload)}));
 const get=(client,lead)=>api.GET(new Request(`https://orbit.example/api/coaching${client?'?client='+client:''}${lead?'&lead='+lead:''}`));
 function reset(){for(const t of ['voice_attempts','voice_calls','voice_settings','voice_suppression','coaching_messages','coaching_bookings','coaching_slots','coaching_students','coaching_settings','operation_alerts','workflow_jobs','leads','workflows','memberships','clients','rate_limits'])sqlite.exec(`DELETE FROM ${t}`);globalThis.__coachingEnv.ORBIT_COACHING_CONNECTORS_JSON='{}';globalThis.__coachingEnv.ORBIT_CONNECTORS_JSON='{}';globalThis.__coachingEnv.ORBIT_GEMINI_KEY='';auth();}

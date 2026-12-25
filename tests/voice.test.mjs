@@ -3,16 +3,17 @@ import test, { mock } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync,readdirSync } from 'node:fs';
 import { build } from 'esbuild';
+import { googleEnv, signedIn } from './google-session.mjs';
 
 const sql=new DatabaseSync(':memory:');sql.exec('PRAGMA foreign_keys=ON');
 for(const f of readdirSync(new URL('../drizzle/',import.meta.url)).filter(f=>f.endsWith('.sql')).sort())sql.exec(readFileSync(new URL('../drizzle/'+f,import.meta.url),'utf8'));
 function prepare(query){let values=[];return {bind(...args){values=args;return this},_all(){return {results:sql.prepare(query).all(...values)}},async first(){return sql.prepare(query).get(...values)||null},async all(){return this._all()},async run(){return {meta:{changes:sql.prepare(query).run(...values).changes}}}};}
 const db={prepare,async batch(stmts){sql.exec('BEGIN');try{const results=stmts.map(s=>s._all());sql.exec('COMMIT');return results;}catch(e){sql.exec('ROLLBACK');throw e;}}};
-globalThis.__voiceEnv={DB:db,ORBIT_ADMIN_EMAIL:'owner@example.test',ORBIT_RUNNER_TOKEN:'unit-test-runner-token-not-a-real-key'};
+globalThis.__voiceEnv={DB:db,ORBIT_ADMIN_EMAIL:'owner@example.test',...googleEnv,ORBIT_RUNNER_TOKEN:'unit-test-runner-token-not-a-real-key'};
 globalThis.__voiceHeaders=new Headers();
 const built=await build({stdin:{contents:'export * as routes from "./app/api/voice/route.ts";export * as webhook from "./app/api/voice/webhook/[attempt]/route.ts";export * as runner from "./app/api/voice/runner/route.ts";export * as voice from "./lib/voice.ts";export * as shared from "./lib/voice-shared.ts";export * as engine from "./lib/workflow-engine.ts";export * as coach from "./lib/coaching.ts";export * as widget from "./lib/widget.ts";',resolveDir:new URL('..',import.meta.url).pathname},bundle:true,write:false,format:'esm',platform:'node',target:'node24',plugins:[{name:'test-platform',setup(b){b.onResolve({filter:/^(cloudflare:workers|next\/headers|next\/navigation)$/},args=>({path:args.path,namespace:'test'}));b.onLoad({filter:/.*/,namespace:'test'},args=>({contents:args.path==='cloudflare:workers'?'export const env=globalThis.__voiceEnv;':args.path==='next/headers'?'export async function headers(){return globalThis.__voiceHeaders;}':'export function redirect(){throw Error("Unexpected redirect")}',loader:'js'}));}}]});
 const {routes,webhook,runner,voice,shared,engine,coach,widget}=await import('data:text/javascript;base64,'+Buffer.from(built.outputFiles[0].text).toString('base64'));
-const auth=(email='owner@example.test',id='owner')=>{globalThis.__voiceHeaders=new Headers({'oai-authenticated-user-id':id,'oai-authenticated-user-email':email});};
+const auth=(email='owner@example.test',id='owner')=>{globalThis.__voiceHeaders=signedIn(sql,email,id);};
 const base='https://www.orbitflow.work';
 const post=(payload,origin=base)=>routes.POST(new Request(base+'/api/voice',{method:'POST',headers:{origin,'Content-Type':'application/json'},body:JSON.stringify(payload)}));
 const get=(c,extra='')=>routes.GET(new Request(base+'/api/voice'+(c?'?client='+c+extra:'')));

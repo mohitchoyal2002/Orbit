@@ -62,9 +62,11 @@ export const POST=(request:Request)=>endpoint(async()=>{
   if(["addMember","revokeMember"].includes(data.action))await clientAccess(data.client,"admin");
   switch(data.action){
     case "addMember":{
-      // Reactivation preserves the original stable identity rather than rebinding an email.
+      // Adding an email again keeps its Google identity. An identity from the removed ChatGPT sign-in
+      // can no longer sign in, so it is cleared and the invited email can claim access with Google.
       const changed=await db.prepare(`INSERT INTO memberships (id, client_id, email, role, created_at) VALUES (?, ?, ?, ?, ?)
-        ON CONFLICT(client_id, email) DO UPDATE SET active=1,role=excluded.role
+        ON CONFLICT(client_id, email) DO UPDATE SET active=1,role=excluded.role,
+          user_id=CASE WHEN memberships.user_id LIKE 'google:%' THEN memberships.user_id END
         WHERE ?=1 OR memberships.role!='admin' OR excluded.role='admin' OR memberships.active=0
         OR EXISTS(SELECT 1 FROM memberships other WHERE other.client_id=memberships.client_id AND other.id!=memberships.id AND other.active=1 AND other.role='admin')
         RETURNING id`).bind(crypto.randomUUID(),data.client,data.email.toLowerCase(),data.role,now,+user.owner).first();

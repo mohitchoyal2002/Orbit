@@ -100,7 +100,7 @@ Set these values in the hosting platform's server-side environment, never in cli
 ## Data and security notes
 
 - Enquiries are stored only after the database write succeeds; the API never returns a false-success response.
-- Public callers cannot list, update or delete records. Owner identity is checked server-side against dispatch-authenticated ChatGPT identity and the `ORBIT_ADMIN_EMAIL` allowlist.
+- Public callers cannot list, update or delete records. Owner identity is checked server-side against the Google sign-in session and the `ORBIT_ADMIN_EMAIL` allowlist.
 - API and owner responses are marked `no-store`; owner pages are excluded from indexing.
 - Security headers include a restrictive CSP, `X-Content-Type-Options`, `Referrer-Policy` and `Permissions-Policy`.
 - The UI opens an email reply draft; it does not silently send email.
@@ -141,7 +141,7 @@ Events, sessions, consent and submissions are persisted in D1 by site/workspace.
 
 ## Google sign-in
 
-The existing Sites ChatGPT authentication stays available. At the user's request, the app also implements a bounded Google OIDC authorization-code flow on separate `/api/auth/google/*` routes. It never replaces Sites-owned `/signin-with-chatgpt`, `/signout-with-chatgpt` or `/callback` routes or changes the site's public access policy. Google identifies a visitor; server-side owner and client membership rules still authorize access.
+Google is the only way to sign in. The app runs a bounded Google OIDC authorization-code flow on `/api/auth/google/*`. ChatGPT sign-in was removed in December 2026, and its identity headers are ignored because anyone can send them outside ChatGPT Sites. Google identifies a visitor; server-side owner and client membership rules still authorize access.
 
 Set secret runtime values `ORBIT_GOOGLE_CLIENT_ID` and `ORBIT_GOOGLE_CLIENT_SECRET` from a Google **Web application** OAuth client. A Gemini API key does not enable sign-in. Configure Google Auth Platform branding as **OrbitFlow**, the homepage `https://www.orbitflow.work` and privacy URL `https://www.orbitflow.work/privacy`. For external testing, list permitted Google test users; move the consent app to production when it is ready for general external login. Scopes are only `openid email profile` (no Gmail mailbox permission).
 
@@ -156,6 +156,6 @@ https://orbit-automation-studio.mohitchoyal2002.chatgpt.site/api/auth/google/cal
 
 The server verifies RS256 signatures using Google's fixed JWKS endpoint, issuer/audience/authorized presenter, nonce, verified email and freshness. The flow uses PKCE, browser-bound one-use state, ten-minute flow expiry, hashed random session IDs and Secure/HttpOnly/SameSite=Lax host-only cookies. It accepts Gmail and Google Workspace identities for trusted email invitations. Google provider access tokens are not stored. Sessions last at most seven days and are deleted on sign-out; sign-out requires a same-origin POST. Each subdomain has its own session. Production cookie forwarding and a real Google account round trip must be verified after publishing; local tests use cryptographically signed test tokens, not real Google users.
 
-Existing memberships already claimed with a ChatGPT identity stay pinned to it; signing in with Google does not silently link or overwrite that identity. Existing members can continue with ChatGPT. The owner may explicitly revoke and re-invite a member before they claim the invitation with their Google account. Owner access remains controlled by `ORBIT_ADMIN_EMAIL`.
+A membership claimed with the old ChatGPT sign-in is not linked to a Google account by itself. The owner adds the same email again in "Access & setup"; the member can then sign in with the Google account of that email. A membership claimed with Google keeps that Google account. Owner access remains controlled by `ORBIT_ADMIN_EMAIL`.
 
 Do not commit OAuth JSON downloads, provider secrets or local .env files. `/privacy` covers the widget and authentication data handling. Keep each institute's own privacy notice and declared data uses current.

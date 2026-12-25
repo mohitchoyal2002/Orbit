@@ -1,9 +1,8 @@
 # OrbitFlow domains
 
 All domains use the same Sites project and database. The Worker derives the
-surface from the original request URL, overwrites its internal hostname header,
-and preserves the platform-provided authenticated identity. No new identity
-store or cross-domain credential transfer is introduced.
+surface from the original request URL and overwrites its internal hostname header.
+Each subdomain has its own Google sign-in session.
 
 | Host | Root page | Access |
 | --- | --- | --- |
@@ -15,8 +14,7 @@ store or cross-domain credential transfer is introduced.
 The existing `/studio` and `/portal` pages remain usable on the marketing and
 generated Sites domains while DNS propagates. API paths remain on their
 original host and retain owner, membership, intake-key, and origin checks.
-Auth start, callback, and sign-out paths remain owned by Sites. A session may
-need to be started on each subdomain. Sign-out returns to `/signed-out` on that
+A session may need to be started on each subdomain. Sign-out returns to `/signed-out` on that
 host, without immediately reopening a protected dashboard.
 
 Private hosts send `Cache-Control: private, no-store` and `X-Robots-Tag: noindex,

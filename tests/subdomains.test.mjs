@@ -3,6 +3,7 @@ import test from 'node:test';
 import { registerHooks } from 'node:module';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync, readdirSync } from 'node:fs';
+import { googleEnv, signedIn } from './google-session.mjs';
 
 const db = new DatabaseSync(':memory:');
 for (const file of readdirSync(new URL('../drizzle/', import.meta.url)).filter(file => file.endsWith('.sql')).sort()) {
@@ -24,12 +25,13 @@ globalThis.__subdomainDb = { prepare(query) {
     async run() { return { meta: { changes: db.prepare(query).run(...args).changes } }; },
   });
   return { bind: statement, ...statement() };
-} };
+}, async batch(statements) { return Promise.all(statements.map(item => item.all())); } };
 
+globalThis.__subdomainEnv = { DB: globalThis.__subdomainDb, ORBIT_ADMIN_EMAIL: 'owner@example.test', ...googleEnv };
 
 registerHooks({resolve(specifier, context, next) {
   if (specifier === 'cloudflare:workers') return {
-    url: 'data:text/javascript,export const env = {ORBIT_ADMIN_EMAIL:"owner@example.test",DB:globalThis.__subdomainDb};',
+    url: 'data:text/javascript,export const env = globalThis.__subdomainEnv;',
     shortCircuit: true,
   };
   return next(specifier, context);
@@ -37,13 +39,38 @@ registerHooks({resolve(specifier, context, next) {
 const { default: worker } = await import('../dist/server/index.js');
 const env = { ASSETS: { fetch: async () => new Response('Not found', { status: 404 }) } };
 const ctx = { waitUntil() {}, passThroughOnException() {} };
-const owner = { 'oai-authenticated-user-email': 'owner@example.test', 'oai-authenticated-user-id': 'owner-test-id' };
-const client = { 'oai-authenticated-user-email': 'client@example.test', 'oai-authenticated-user-id': 'client-test-id' };
-const request = (host, path = '/', headers = {}, options = {}) => worker.fetch(new Request('https://' + host + path, { ...options, headers: { accept: 'text/html', ...headers } }), env, ctx);
+const owner = { email: 'owner@example.test', id: 'owner-test-id' };
+const client = { email: 'client@example.test', id: 'client-test-id' };
+// A session belongs to one host, so each request signs in on the host it opens.
+const request = (host, path = '/', { email, id, ...headers } = {}, options = {}) => worker.fetch(new Request('https://' + host + path, {
+  ...options, headers: { accept: 'text/html', ...(email ? Object.fromEntries(signedIn(db, email, id, host)) : {}), ...headers },
+}), env, ctx);
 const privateResponse = response => {
   assert.equal(response.headers.get('cache-control'), 'private, no-store');
   assert.equal(response.headers.get('x-robots-tag'), 'noindex, nofollow');
 };
+
+test('only a Google session signs people in; ChatGPT identity headers are ignored', async () => {
+  const forged = { 'oai-authenticated-user-email': 'owner@example.test', 'oai-authenticated-user-id': 'owner-test-id' };
+  for (const host of ['admin.orbitflow.work', 'app.orbitflow.work']) {
+    const response = await request(host, '/', forged);
+    assert.equal(response.status, 307);
+    assert.equal(new URL(response.headers.get('location'), 'https://' + host).pathname, '/login');
+  }
+  assert.equal((await request('admin.orbitflow.work', '/api/studio/enquiries', forged)).status, 403);
+  assert.equal((await request('admin.orbitflow.work', '/api/admin/export', forged)).status, 401);
+  const login = await (await request('app.orbitflow.work', '/login')).text();
+  assert.match(login, /Continue with Google/);
+  assert.doesNotMatch(login, /ChatGPT/);
+});
+
+test('the scheduled handler runs the calling queue and records a heartbeat', async () => {
+  const work = [];
+  await worker.scheduled({ cron: '*/5 * * * *' }, env, { ...ctx, waitUntil: promise => work.push(promise) });
+  assert.equal(work.length, 1);
+  await work[0];
+  assert.ok(db.prepare("SELECT expires_at FROM rate_limits WHERE key='voice-runner-heartbeat'").get().expires_at > Date.now());
+});
 
 test('marketing lives on www and the apex preserves campaign parameters when redirecting', async () => {
   const redirect = await request('orbitflow.work', '/?utm_source=launch');
@@ -106,7 +133,7 @@ test('the app root renders the client dashboard without a marketing hero', async
 test('the client menu shows only the tabs the owner approved, and the removed pages stay removed', async () => {
   // The owner removed Admissions, Team, Operations and CSV campaigns twice. Ask before adding a tab here.
   const approved = ['Enquiry inbox', 'WhatsApp', 'AI tracking', 'AI calling'];
-  const owner = { 'oai-authenticated-user-email': 'owner@example.test', 'oai-authenticated-user-id': 'owner-id' };
+  const owner = { email: 'owner@example.test', id: 'owner-id' };
   for (const identity of [client, owner]) {
     for (const path of ['/', '/whatsapp', '/tracking', '/calling', '/subscription']) {
       const html = await (await request('app.orbitflow.work', path, identity)).text();
@@ -123,8 +150,8 @@ test('the client menu shows only the tabs the owner approved, and the removed pa
 });
 
 test('signed-in users without an active workspace see onboarding and access help', async () => {
-  const newcomer = { 'oai-authenticated-user-email': 'new@example.test', 'oai-authenticated-user-id': 'new-id' };
-  const archived = { 'oai-authenticated-user-email': 'archived@example.test', 'oai-authenticated-user-id': 'archived-id' };
+  const newcomer = { email: 'new@example.test', id: 'new-id' };
+  const archived = { email: 'archived@example.test', id: 'archived-id' };
   for (const identity of [newcomer, archived]) {
     for (const [host, path] of [['app.orbitflow.work', '/'], ['www.orbitflow.work', '/portal'], ['app.orbitflow.work', '/tracking'], ['app.orbitflow.work', '/calling'], ['app.orbitflow.work', '/subscription'], ['app.orbitflow.work', '/whatsapp']]) {
       const response = await request(host, path, identity);

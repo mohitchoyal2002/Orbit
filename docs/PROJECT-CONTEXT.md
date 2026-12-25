@@ -82,14 +82,11 @@ The repository includes a GitHub Actions workflow at `.github/workflows/voice-ru
 
 The public marketing site remains public. Administrative and client data is protected server-side.
 
-Two sign-in paths exist:
-
-1. Sites-owned ChatGPT sign-in.
-2. A separate Google OIDC authorization-code flow using PKCE, state, nonce, signed ID-token verification and secure host-only sessions.
+Sign-in is a Google OIDC authorization-code flow using PKCE, state, nonce, signed ID-token verification and secure host-only sessions.
 
 Google sign-in identifies a person; it does not grant a role. Owner and client workspace authorization still comes from OrbitFlow's owner allowlist and memberships.
 
-Each subdomain has a separate host-only session. Existing ChatGPT identities are not silently linked to Google identities. A membership must be deliberately revoked/re-invited if its identity provider is changed.
+Each subdomain has a separate host-only session. ChatGPT sign-in was removed in December 2026. A membership claimed with it is not linked to Google by itself: the owner adds the same email again, and the member then signs in with Google.
 
 ### Google OAuth redirect URIs
 

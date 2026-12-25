@@ -3,6 +3,7 @@ import test from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync, readdirSync } from 'node:fs';
 import { build } from 'esbuild';
+import { googleEnv, signedIn } from './google-session.mjs';
 
 const sql = new DatabaseSync(':memory:');
 sql.exec('PRAGMA foreign_keys=ON');
@@ -25,7 +26,7 @@ const db = { prepare, async batch(statements) {
   try { const out = statements.map(s => s._all()); sql.exec('COMMIT'); return out; }
   catch (err) { sql.exec('ROLLBACK'); throw err; }
 } };
-globalThis.__prideEnv = { DB: db, ORBIT_ADMIN_EMAIL: 'owner@example.test', ORBIT_RATE_LIMIT_SALT: 'synthetic-test-salt-only' };
+globalThis.__prideEnv = { DB: db, ORBIT_ADMIN_EMAIL: 'owner@example.test', ...googleEnv };
 globalThis.__prideHeaders = new Headers();
 const entry = `export * as operations from './app/api/operations/route.ts';
 export * as campaigns from './app/api/voice/campaigns/route.ts';
@@ -43,7 +44,7 @@ const built = await build({ stdin: { contents: entry, resolveDir: new URL('..', 
 } }] });
 const { operations, campaigns, publicSite, tracking, voiceRoutes, csv, campaignEngine, pride, voice, shared } = await import('data:text/javascript;base64,' + Buffer.from(built.outputFiles[0].text).toString('base64'));
 const base = 'https://www.orbitflow.work';
-const auth = (email = 'owner@example.test', id = 'owner', host = 'app.orbitflow.work') => { globalThis.__prideHeaders = new Headers({ 'oai-authenticated-user-email': email, 'oai-authenticated-user-id': id, 'x-orbit-site-host': host }); };
+const auth = (email = 'owner@example.test', id = 'owner', host = 'app.orbitflow.work') => { globalThis.__prideHeaders = signedIn(sql, email, id, host); };
 const post = (route, payload, headers = {}) => route.POST(new Request(base + '/api/test', { method: 'POST', headers: { origin: base, 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(payload) }));
 const get = (route, search = '') => route.GET(new Request(base + '/api/test' + search));
 const count = table => sql.prepare('SELECT COUNT(*) n FROM ' + table).get().n;
@@ -93,13 +94,22 @@ test('Pride onboarding, workspace roles, anonymous counters and CSV calling', as
   });
   await t.test('last admin cannot be revoked or demoted, and stable identity survives reactivation', async () => {
     reset(); const c = await onboard(), id = await member(c, 'admin@example.test', 'admin');
-    auth('admin@example.test', 'admin'); await get(operations, '?client=' + c);
+    auth('admin@example.test', 'google:admin'); await get(operations, '?client=' + c);
     assert.equal((await post(operations, { action: 'revokeMember', client: c, id })).status, 409);
     assert.equal((await post(operations, { action: 'addMember', client: c, email: 'admin@example.test', role: 'viewer' })).status, 409);
     auth(); assert.equal((await post(operations, { action: 'revokeMember', client: c, id })).status, 200);
     await member(c, 'admin@example.test', 'admin');
-    auth('admin@example.test', 'different-account-id'); assert.equal((await get(operations, '?client=' + c)).status, 403);
-    auth('changed@example.test', 'admin'); assert.equal((await get(operations, '?client=' + c)).status, 200);
+    auth('admin@example.test', 'google:different'); assert.equal((await get(operations, '?client=' + c)).status, 403);
+    auth('changed@example.test', 'google:admin'); assert.equal((await get(operations, '?client=' + c)).status, 200);
+  });
+  await t.test('a member from the removed ChatGPT sign-in gets in with Google only after being added again', async () => {
+    reset(); const c = await onboard(), id = await member(c, 'member@example.test', 'operator');
+    sql.prepare("UPDATE memberships SET user_id='old-chatgpt-id' WHERE id=?").run(id);
+    auth('member@example.test', 'google:member'); assert.equal((await get(operations, '?client=' + c)).status, 403);
+    await member(c, 'member@example.test', 'operator');
+    auth('someone@example.test', 'old-chatgpt-id'); assert.equal((await get(operations, '?client=' + c)).status, 403);
+    auth('member@example.test', 'google:member'); assert.equal((await get(operations, '?client=' + c)).status, 200);
+    assert.equal(sql.prepare('SELECT user_id FROM memberships WHERE id=?').get(id).user_id, 'google:member');
   });
   await t.test('CSV parses quotes and normalizes duplicate phones; malformed imports write nothing', async () => {
     reset(); const c = await onboard();

@@ -4,6 +4,7 @@ import test from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync, readdirSync } from 'node:fs';
 import { build } from 'esbuild';
+import { googleEnv, signedIn } from './google-session.mjs';
 
 const sqlite = new DatabaseSync(':memory:');
 sqlite.exec('PRAGMA foreign_keys = ON');
@@ -29,7 +30,7 @@ const db = {
 };
 const secret = 'app-secret-for-tests-only', verifyToken = 'webhook-token-for-tests-only';
 const settings = { ORBIT_META_APP_ID: '1234567890', ORBIT_META_APP_SECRET: secret, ORBIT_META_CONFIG_ID: '9876543210', ORBIT_META_WEBHOOK_TOKEN: verifyToken, ORBIT_META_TOKEN_KEY: 'encryption-key-for-tests-only-0001' };
-globalThis.__waEnv = { DB: db, ORBIT_ADMIN_EMAIL: 'owner@example.test', ...settings };
+globalThis.__waEnv = { DB: db, ORBIT_ADMIN_EMAIL: 'owner@example.test', ...googleEnv, ...settings };
 globalThis.__waHeaders = new Headers();
 const built = await build({
   stdin: { contents: 'export * as api from "./app/api/whatsapp/route.ts"; export * as hook from "./app/api/whatsapp/webhook/route.ts"; export * as media from "./app/api/whatsapp/media/route.ts"; export * as engine from "./lib/whatsapp-messages.ts"; export * as shared from "./lib/whatsapp-shared.ts"; export * as widget from "./lib/widget-shared.ts";', resolveDir: new URL('..', import.meta.url).pathname },
@@ -66,7 +67,7 @@ globalThis.fetch = async (input, init = {}) => {
 const sends = () => meta.calls.filter(call => call.path.endsWith('/messages'));
 
 const origin = 'https://orbit.example';
-const auth = (email = 'client@example.test', id = 'member') => { globalThis.__waHeaders = new Headers({ 'oai-authenticated-user-email': email, 'oai-authenticated-user-id': id }); };
+const auth = (email = 'client@example.test', id = 'member') => { globalThis.__waHeaders = signedIn(sqlite, email, id); };
 const get = query => api.GET(new Request(`${origin}/api/whatsapp${query}`));
 const post = (payload, headers = {}) => api.POST(new Request(`${origin}/api/whatsapp`, { method: 'POST', headers: { 'content-type': 'application/json', origin, ...headers }, body: JSON.stringify(payload) }));
 const ok = async (response, status = 200) => { const result = await response.json(); assert.equal(response.status, status, JSON.stringify(result)); return result; };
