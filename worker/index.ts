@@ -3,6 +3,7 @@ import { handleImageOptimization, DEFAULT_DEVICE_SIZES, DEFAULT_IMAGE_SIZES } fr
 import handler from "vinext/server/app-router-entry";
 import { domainRedirect, SITE_HOST_HEADER, surfaceForHostname } from "../lib/site-domains";
 import { processVoiceCalls } from "../lib/voice";
+import { runAll } from "../lib/runner";
 import { androidAppAssociation } from "../lib/android-app";
 import { processWhatsApp } from "../lib/whatsapp-messages";
 
@@ -72,6 +73,11 @@ const worker = {
       response.headers.set("X-Robots-Tag", "noindex, nofollow");
     }
     return response;
+  },
+
+  // Runs only where cloudflare/wrangler.jsonc sets a cron. Sites has no scheduler and uses the GitHub workflow.
+  async scheduled(_event: unknown, _env: Env, ctx: ExecutionContext): Promise<void> {
+    ctx.waitUntil(runAll());
   },
 };
 

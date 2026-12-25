@@ -3,17 +3,18 @@ import test from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync, readdirSync } from 'node:fs';
 import { build } from 'esbuild';
+import { googleEnv, signedIn } from './google-session.mjs';
 
 const sqlite=new DatabaseSync(':memory:');
 sqlite.exec('PRAGMA foreign_keys = ON');
 for(const file of readdirSync(new URL('../drizzle/',import.meta.url)).filter(f=>f.endsWith('.sql')).sort())sqlite.exec(readFileSync(new URL('../drizzle/'+file,import.meta.url),'utf8'));
 function prepare(sql){let values=[];return {bind(...args){values=args;return this},async first(){return sqlite.prepare(sql).get(...values)||null},async all(){return {results:sqlite.prepare(sql).all(...values),success:true}},async run(){return {success:true,meta:{changes:sqlite.prepare(sql).run(...values).changes}}}};}
 const db={prepare,async batch(statements){sqlite.exec('BEGIN');try{const results=[];for(const s of statements)results.push(await s.all());sqlite.exec('COMMIT');return results}catch(err){sqlite.exec('ROLLBACK');throw err}}};
-globalThis.__opsEnv={DB:db,ORBIT_ADMIN_EMAIL:'owner@example.test'};
+globalThis.__opsEnv={DB:db,ORBIT_ADMIN_EMAIL:'owner@example.test',...googleEnv};
 globalThis.__opsHeaders=new Headers();
 const built=await build({stdin:{contents:'export * as admin from "./app/api/admin/route.ts"; export * as whatsapp from "./app/api/whatsapp/route.ts"; export * as routes from "./app/api/operations/route.ts"; export * as intake from "./app/api/intake/[client]/route.ts"; export * as runner from "./app/api/runner/route.ts"; export * as engine from "./lib/workflow-engine.ts";',resolveDir:new URL('..',import.meta.url).pathname},bundle:true,write:false,format:'esm',platform:'node',target:'node24',plugins:[{name:'ops-test-platform',setup(b){b.onResolve({filter:/^(cloudflare:workers|next\/headers|next\/navigation)$/},args=>({path:args.path,namespace:'test-platform'}));b.onLoad({filter:/.*/,namespace:'test-platform'},args=>({contents:args.path==='cloudflare:workers'?'export const env=globalThis.__opsEnv;':args.path==='next/headers'?'export async function headers(){return globalThis.__opsHeaders;}':'export function redirect(){throw new Error("Unexpected API redirect");}',loader:'js'}))}}]});
 const {admin,whatsapp,routes,intake,runner,engine}=await import('data:text/javascript;base64,'+Buffer.from(built.outputFiles[0].text).toString('base64'));
-const auth=(email='owner@example.test',id='owner-id')=>{globalThis.__opsHeaders=new Headers({'oai-authenticated-user-email':email,'oai-authenticated-user-id':id})};
+const auth=(email='owner@example.test',id='owner-id')=>{globalThis.__opsHeaders=signedIn(sqlite,email,id)};
 const post=(payload,extra={})=>routes.POST(new Request('https://orbit.example/api/operations',{method:'POST',headers:{'content-type':'application/json',origin:'https://orbit.example',...extra},body:JSON.stringify(payload)}));
 const get=client=>routes.GET(new Request('https://orbit.example/api/operations'+(client?'?client='+client:'')));
 const reset=()=>{for(const t of ['voice_attempts','voice_calls','voice_campaign_contacts','voice_campaigns','voice_settings','workspace_activity','coaching_messages','coaching_settings','voice_suppression','anonymous_metrics','widget_submissions','widget_events','widget_sessions','widget_visitors','widget_sites','case_consent_events','case_studies','operation_alerts','workflow_jobs','leads','workflows','memberships','onboarding','monthly_reports','feature_requests','clients','rate_limits'])sqlite.exec(`DELETE FROM ${t}`);globalThis.__opsEnv.ORBIT_CONNECTORS_JSON='{}';globalThis.__opsEnv.ORBIT_RESEND_KEY='';globalThis.__opsEnv.ORBIT_EMAIL_FROM='';auth()};
@@ -150,5 +151,27 @@ test('client operations: real handlers, real SQLite, isolated providers',async t
  await t.test('intake validates its workspace key; rotated keys cannot create leads',async()=>{reset();const c=await create();const incoming=(key)=>new Request('https://orbit.example/api/intake/'+c.id,{method:'POST',headers:{authorization:'Bearer '+key,'content-type':'application/json'},body:JSON.stringify(input())});assert.equal((await intake.POST(incoming('invalid'),{params:Promise.resolve({client:c.id})})).status,401);assert.equal((await intake.POST(incoming(c.intakeKey),{params:Promise.resolve({client:c.id})})).status,201);await post({action:'rotateKey',client:c.id});assert.equal((await intake.POST(incoming(c.intakeKey),{params:Promise.resolve({client:c.id})})).status,401);});
  await t.test('workspace responses never disclose connector secrets, payload snapshots or intake hashes',async()=>{reset();const c=await create();config(c.id);const response=await get(c.id);assert.equal(response.status,200);const raw=await response.text();for(const secret of ['provider-secret-test-only','resend-test-only','intake_key_hash','claim_token','test-token'])assert.ok(!raw.includes(secret));assert.equal(response.headers.get('cache-control'),'private, no-store');});
  await t.test('recurring reports generate one previous-month snapshot per workspace',async()=>{reset();await create();assert.equal(await engine.recurringReports(),1);assert.equal(await engine.recurringReports(),0);const r=sqlite.prepare('SELECT * FROM monthly_reports').get();assert.equal(JSON.parse(r.metrics).leads,0);assert.equal(sqlite.prepare('SELECT COUNT(*) n FROM monthly_reports').get().n,1);});
+ await t.test('the runner processes fresh work and holds work that was due over a day ago',async()=>{
+  reset();const c=await create();
+  await post({action:'workflow',client:c.id,template:'crm.sync',enabled:true});
+  const old=await lead(c.id),fresh=await lead(c.id),env=globalThis.__opsEnv,token='runner-test-token-of-at-least-32-characters';
+  sqlite.prepare('UPDATE workflow_jobs SET next_at=? WHERE lead_id=?').run(Date.now()-25*3600000,old.id);
+  const run=async()=>runner.POST(new Request('https://orbit.example/api/runner',{method:'POST',headers:{authorization:'Bearer '+env.ORBIT_RUNNER_TOKEN}}));
+  const job=id=>sqlite.prepare('SELECT id,status,attempts,error_code FROM workflow_jobs WHERE lead_id=?').get(id);
+  config(c.id);env.ORBIT_RUNNER_TOKEN=token;
+  const send=globalThis.fetch;let sends=0;
+  globalThis.fetch=async()=>{sends++;return Response.json({results:[{id:'synthetic'}]});};
+  try{
+   const response=await run();assert.equal(response.status,200);
+   assert.deepEqual((await response.json()).failed,[]);
+   assert.equal(sends,1);
+   assert.equal(job(fresh.id).status,'succeeded');
+   assert.deepEqual([job(old.id).status,job(old.id).attempts,job(old.id).error_code],['blocked',0,'waited_too_long']);
+   assert.equal(sqlite.prepare('SELECT COUNT(*) n FROM monthly_reports').get().n,1);
+   await run();assert.equal(sends,1);
+   auth();assert.equal((await post({action:'retryJob',client:c.id,id:job(old.id).id})).status,200);
+   await run();assert.equal(sends,2);assert.equal(job(old.id).status,'succeeded');
+  }finally{globalThis.fetch=send;delete env.ORBIT_RUNNER_TOKEN;}
+ });
  await t.test('runner requires its secret independently of browser identity',async()=>{reset();assert.equal((await runner.POST(new Request('https://orbit.example/api/runner',{method:'POST'}))).status,401);});
 });
