@@ -9,10 +9,10 @@ There are two sites on Cloudflare, each with its own Worker, database and secret
 | Worker and database | `orbitflow` | `orbitflow-live` |
 | Settings in `cloudflare/wrangler.jsonc` | Top level | `env.live` |
 | Address | <https://orbitflow.orbitflow-work.workers.dev> | `www`, `app`, `admin` and the bare `orbitflow.work` |
-| Deploy | `npm run deploy:cloudflare` | Push to `main`, or `npm run deploy:cloudflare -- live` |
+| Deploy | Push to `qa`, or `npm run deploy:cloudflare` | Push to `main`, or `npm run deploy:cloudflare -- live` |
 | Wrangler commands | `--env ""` | `--env live` |
 
-Both use Razorpay test keys and the five-minute schedule. The account is on Workers Paid.
+The live site uses Razorpay live keys and the test site uses test keys. Both run the five-minute schedule. The account is on Workers Paid.
 
 ## What changed from ChatGPT Sites
 
@@ -36,18 +36,22 @@ Both use Razorpay test keys and the five-minute schedule. The account is on Work
 
 ## Deploying from GitHub
 
-`.github/workflows/production-ci.yml` runs on every push to `main`:
+Push new work to `qa` first and look at it on the test site. Then merge `qa` into `main` to put it on the live site.
 
-1. **Check:** migrations, types, the build, all tests and the calling gateway's tests. If one fails, nothing is deployed and the live site stays as it was.
-2. **Deploy:** new migrations, then the new code, to the **live** site. The test site is still deployed by hand.
-3. **Look:** the marketing, client and admin addresses must open. If one doesn't, the run turns red, but the new version stays live. To go back, use `npx wrangler rollback --name orbitflow-live`. It does not undo migrations.
+`.github/workflows/production-ci.yml` runs on every push to `qa` and `main`:
 
-A pull request runs only the checks. "Run workflow" on the Actions page repeats a deploy without a new commit. To stop deploying, set the repository variable `CLOUDFLARE_DEPLOY` to `off`.
+1. **Check:** migrations, types, the build, all tests and the calling gateway's tests. If one fails, nothing is deployed and the site stays as it was.
+2. **Deploy:** new migrations, then the new code. `qa` goes only to the test site, and `main` only to the live site.
+3. **Look:** the marketing, client and admin pages must open. If one doesn't, the run turns red, but the new version stays up. To go back, use `npx wrangler rollback --name orbitflow-live`, or `--name orbitflow` for the test site. It does not undo migrations.
 
-It needs two repository secrets (Settings, Secrets and variables, Actions):
+A migration counts as published once it is on `qa`, because the test database already has it. Fix it with a new migration.
+
+A pull request runs only the checks. "Run workflow" on the Actions page repeats a deploy without a new commit. To stop both deploys, set the repository variable `CLOUDFLARE_DEPLOY` to `off`.
+
+It uses two repository secrets (Settings, Secrets and variables, Actions), added on 26 December 2026:
 
 - `CLOUDFLARE_ACCOUNT_ID`: `a76c1566b5ef4c2fe6485f3f3d2f249d`.
-- `CLOUDFLARE_API_TOKEN`: [create it with the permissions filled in](https://dash.cloudflare.com/?to=/:account/api-tokens&permissionGroupKeys=%5B%7B%22key%22%3A%22workers_scripts%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22workers_routes%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22d1%22%2C%22type%22%3A%22edit%22%7D%5D&name=GitHub%20deploy). It needs edit access to Workers Scripts, D1 and Workers Routes for `orbitflow.work`, and nothing else.
+- `CLOUDFLARE_API_TOKEN`: to replace it, [create a new one with the permissions filled in](https://dash.cloudflare.com/?to=/:account/api-tokens&permissionGroupKeys=%5B%7B%22key%22%3A%22workers_scripts%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22workers_routes%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22d1%22%2C%22type%22%3A%22edit%22%7D%5D&name=GitHub%20deploy). It needs edit access to Workers Scripts, D1 and Workers Routes for `orbitflow.work`, and nothing else.
 
 The app's own keys are not in GitHub. They stay in Cloudflare, and a deploy keeps them.
 
@@ -70,12 +74,8 @@ Create the workspaces and members again. Their IDs, intake keys and widget codes
 
 ### 2. Change the keys
 
-The owner pasted the keys into a chat on 25 December. Replace the Resend, Google, Gemini, Sarvam and Razorpay keys, and the Razorpay webhook secret, before real payments start.
+The owner pasted the keys into a chat on 25 and 26 December. Replace the Resend, Google, Gemini, Sarvam and Razorpay keys, and the Razorpay webhook secret. The live Razorpay keys are already in use, so replace those first.
 
-### 3. Turn on deploying from GitHub
-
-The workflow is ready. The owner adds the two secrets in "Deploying from GitHub", and the next push to `main` deploys.
-
-### 4. Clean up after a few quiet days
+### 3. Clean up after a few quiet days
 
 Once the owner is sure the old data is not needed, close the old Site. Then remove what only Sites needed: `.openai/`, `build/sites-vite-plugin.ts`, the release artifact in `production-ci.yml`, the old address in `lib/google-auth.ts`, and `docs/SUBDOMAINS.md`.

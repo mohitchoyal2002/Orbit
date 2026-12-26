@@ -11,11 +11,11 @@ import { WhatsAppText } from "./preview";
 import TemplateFields, { draftReady, draftText, emptyDraft, type Draft } from "./template-fields";
 import type { Act } from "./workspace";
 
-const zone = "Asia/Kolkata";
-const time = new Intl.DateTimeFormat("en-IN", { timeZone: zone, hour: "numeric", minute: "2-digit" });
-const day = new Intl.DateTimeFormat("en-IN", { timeZone: zone, day: "numeric", month: "long" });
-const short = new Intl.DateTimeFormat("en-IN", { timeZone: zone, day: "numeric", month: "short" });
-const dayKey = (at: number) => new Date(at).toLocaleDateString("en-CA", { timeZone: zone });
+// Times follow the device, so a team outside India sees its own clock.
+const time = new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit" });
+const day = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "long" });
+const short = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short" });
+const dayKey = (at: number) => new Date(at).toLocaleDateString("en-CA");
 const dayLabel = (at: number, now: number) => dayKey(at) === dayKey(now) ? "Today" : dayKey(at) === dayKey(now - 86400000) ? "Yesterday" : day.format(at);
 const marks: Record<string, { Icon: typeof Check; label: string }> = {
   queued: { Icon: Clock, label: "Sending" }, retry: { Icon: Clock, label: "Waiting to send" }, sending: { Icon: Clock, label: "Sending" }, sent: { Icon: Check, label: "Sent" },

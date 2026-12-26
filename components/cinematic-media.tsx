@@ -41,7 +41,7 @@ export default function CinematicMedia({ motion, scene = "orbit", active = true 
   }, [motion, source, failed, active, film]);
 
   return <>
-    <img className="hero-poster" src={film.poster} alt="" width={1440} height={810} fetchPriority={scene === "orbit" ? "high" : "low"}/>
+    <img className="hero-poster" src={film.poster} alt="" width={1440} height={810} fetchPriority="low"/>
     <video ref={video} src={failed ? undefined : source} className="hero-video cinematic-video" data-ready={ready && !failed} muted loop playsInline preload="none" poster={film.poster} tabIndex={-1} aria-hidden="true" onPlaying={() => setReady(true)} onError={() => { setReady(false); setFailed(true); }}/>
   </>;
 }

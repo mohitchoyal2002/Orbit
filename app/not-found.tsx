@@ -1,1 +1,2 @@
-export default function NotFound(){return <main className="legal-page shell"><a className="brand" href="/"><span>orbit.</span></a><span className="eyebrow orange">404 / A SMALL DETOUR</span><h1>This page is out of orbit.</h1><p>The link may have changed. Let's get you back to something useful.</p><a className="button button-primary" href="/">Back to the studio ↗</a></main>}
+import OrbitBrand from "@/components/orbit-brand";
+export default function NotFound(){return <main className="legal-page shell"><OrbitBrand/><span className="eyebrow orange">PAGE NOT FOUND</span><h1>We can’t find this page.</h1><p>The link may be old or mistyped.</p><a className="button button-primary" href="/">Go to the start page</a></main>}

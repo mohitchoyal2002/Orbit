@@ -47,7 +47,7 @@ The domain, subdomains and SSL were configured and reported active. Preserve exi
 
 - GitHub repository: `mohitchoyal2002/Orbit`
 - The live and test sites run in the owner's Cloudflare account; see `docs/cloudflare.md`. The old Site's ID is in `.openai/hosting.json`; never create a replacement Site.
-- A push to `main` deploys the live site after all checks pass. See `docs/cloudflare.md`.
+- After all checks pass, a push to `qa` deploys the test site and a push to `main` deploys the live site. See `docs/cloudflare.md`.
 - Production runs as a Vinext/Cloudflare Worker deployment with a D1 binding named `DB`.
 - Additive Drizzle migrations are applied by `npm run deploy:cloudflare`. Never rewrite an already-published migration.
 
@@ -192,11 +192,15 @@ Repeated clicks by one visitor are multiple events/views, while the visitor/sess
 Useful host-page attributes include:
 
 ```html
-data-orbit-course="mern"
-data-orbit-action="book-demo"
-data-orbit-form="admissions"
-data-orbit-video="course-intro"
+data-orbit-service="kitchen-renovation"
+data-orbit-action="get-quote"
+data-orbit-form="contact"
+data-orbit-video="intro"
 ```
+
+Each website lists its own services in `/tracking`, up to 12, and shows their tags. `data-orbit-course` is the first name of `data-orbit-service`; keep supporting it, because older websites use it. The code and database still call services "courses".
+
+A phone number without a country code gets the code of the visitor's country, from Cloudflare (`lib/phone.ts`). The form says which code that is. Where the country is not in that list, the number needs its own code.
 
 Tracked data is stored in D1 by client and site. The authenticated export is paginated, excludes contact fields and labels activity as untrusted input for future AI processing.
 

@@ -13,7 +13,7 @@ type Form = { title: string; category: "MARKETING" | "UTILITY"; language: string
 const blankForm: Form = { title: "", category: "MARKETING", language: "en", header: "", body: "", examples: {}, buttons: [] };
 const examples: { label: string; form: Partial<Form> }[] = [
   { label: "Special offer", form: { title: "Special offer", category: "MARKETING", header: "An offer for you", body: "Hi {{name}}, get {{offer}} on your next booking with us until {{date}}. Reply here if you would like to use it.", examples: { offer: "20% off", date: "31 January" } } },
-  { label: "New batch", form: { title: "New batch", category: "MARKETING", header: "", body: "Hi {{name}}, our new {{course}} batch starts on {{date}}. Reply here and we will save you a seat.", examples: { course: "Python", date: "5 January" } } },
+  { label: "New service", form: { title: "New service", category: "MARKETING", header: "", body: "Hi {{name}}, you can now book {{service}} with us from {{date}}. Reply here and we will find you a time.", examples: { service: "evening appointments", date: "5 January" } } },
   { label: "Appointment reminder", form: { title: "Appointment reminder", category: "UTILITY", header: "", body: "Hi {{name}}, this is a reminder of your appointment on {{date}} at {{time}}. Reply here if you need to change it.", examples: { date: "12 January", time: "4:30 pm" } } },
 ];
 const inserts = ["name", "offer", "date", "price"];
@@ -123,7 +123,7 @@ function Editor({ form, onChange, business, busy, error, onClose, onSubmit }: { 
     </form>
     <section className="ws-panel wa-preview" aria-labelledby="wa-template-preview">
       <h2 id="wa-template-preview">Preview</h2>
-      <MessagePreview business={business} header={form.header} body={fillTemplate(form.body, { ...form.examples, name: "Riya Sharma" })} footer={form.category === "MARKETING" ? STOP_FOOTER : ""} buttons={form.buttons} empty="Your message shows here as you type."/>
+      <MessagePreview business={business} header={form.header} body={fillTemplate(form.body, { ...form.examples, name: "Olivia Smith" })} footer={form.category === "MARKETING" ? STOP_FOOTER : ""} buttons={form.buttons} empty="Your message shows here as you type."/>
       {form.category === "MARKETING" && <small>Every marketing message tells people how to stop. OrbitFlow removes anyone who replies STOP.</small>}
     </section>
   </div>;

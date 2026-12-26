@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowUpRight, CalendarDays, Check, CheckCheck, Sparkles } from "lucide-react";
+import { ArrowDown, ArrowUpRight, CalendarDays, Check, CheckCheck, Inbox } from "lucide-react";
 import { storyFrame, storyTime } from "@/lib/scroll-story.mjs";
 
 const chapters = [
-  { title: "Capture the interest.", detail: "A student asks about a course. Their enquiry and contact permission stay together.", short: "Enquiry" },
-  { title: "Give a useful answer.", detail: "Share approved course details. Route anything uncertain to a counsellor.", short: "Helpful reply" },
-  { title: "Make the next step easy.", detail: "Offer a demo slot and keep the context ready for your team.", short: "Demo booking" },
+  { title: "Catch the request.", detail: "Olivia asks for a quote on your website. Her details and her permission to be contacted are saved together.", short: "Request" },
+  { title: "Reply with context.", detail: "Your team opens one inbox and sees what she needs and how long she has waited.", short: "Reply" },
+  { title: "Plan the next step.", detail: "Set a follow-up date. If it passes, the inbox marks the lead as overdue.", short: "Follow-up" },
 ];
 
 export default function LeadFlowStory({ motion, onContact }: { motion: boolean; onContact: () => void }) {
@@ -100,29 +100,29 @@ export default function LeadFlowStory({ motion, onContact }: { motion: boolean; 
       </div>
       <div className="proof-shade" aria-hidden="true"/>
       <div className="proof-content shell">
-        <div className="proof-topline"><span className="eyebrow">A BETTER CUSTOMER JOURNEY</span><span className="proof-disclaimer">Simulated example · no messages sent</span></div>
+        <div className="proof-topline"><span className="eyebrow">FOLLOW ONE LEAD</span><span className="proof-disclaimer">Simulated example · no messages sent</span></div>
         <div className="proof-layout">
           <div className="proof-copy">
-            <h2 id="proof-title">One enquiry.<br/><span>A clear next step.</span></h2>
-            <p>See how a coaching enquiry could move from first question to demo booking—with your team in control.</p>
+            <h2 id="proof-title">One message.<br/><span>A clear next step.</span></h2>
+            <p>See what happens after someone asks for a new kitchen on your website.</p>
             <ol className="proof-chapters">{chapters.map((chapter, index) => <li key={chapter.short} data-current={step === index}>
               <span className="proof-chapter-number">0{index + 1}</span><div><h3>{chapter.title}</h3><p>{chapter.detail}</p></div>
             </li>)}</ol>
-            <button className="button button-primary" onClick={onContact}>Request a demo for my business <ArrowUpRight size={18}/></button>
+            <button className="button button-primary" onClick={onContact}>Get a demo <ArrowUpRight size={18}/></button>
           </div>
           <div ref={stage} className="proof-stage" aria-hidden="true">
-            <div className="proof-caption">A new lead comes in.<strong>The right next step goes out.</strong></div>
+            <div className="proof-caption">A new lead comes in.<strong>Your team knows what to do.</strong></div>
             <div className="proof-device">
-              <div className="proof-device-top"><span>ORBITFLOW / WORKFLOW PREVIEW</span><span>EXAMPLE</span></div>
-              <div className="proof-lead"><span className="proof-avatar">A</span><div><small>NEW WEBSITE ENQUIRY</small><strong>Aarav · sample student</strong><p>“Can I get details on your program?”</p></div></div>
-              <div className="proof-permission"><CheckCheck size={14}/>Follow-up permission recorded</div>
-              <div className="proof-line"/><div className="proof-action proof-action-one"><span><Sparkles size={17}/></span><div><small>APPROVED COURSE INFORMATION</small><strong>Helpful details sent</strong></div><Check size={17}/></div>
-              <div className="proof-line"/><div className="proof-action proof-action-two"><span><CalendarDays size={17}/></span><div><small>THE STUDENT CHOOSES</small><strong>Demo slot selected</strong></div><CheckCheck size={17}/></div>
-              <div className="proof-status"><span><Check size={16}/></span><div><strong>Ready for your counsellor</strong><small>One enquiry. All the context.</small></div></div>
+              <div className="proof-device-top"><span>ORBITFLOW / SAMPLE LEAD</span><span>EXAMPLE</span></div>
+              <div className="proof-lead"><span className="proof-avatar">O</span><div><small>NEW WEBSITE LEAD</small><strong>Olivia · sample customer</strong><p>Asked about: kitchen renovation</p></div></div>
+              <div className="proof-permission"><CheckCheck size={14}/>Permission to contact recorded</div>
+              <div className="proof-line"/><div className="proof-action proof-action-one"><span><Inbox size={17}/></span><div><small>YOUR INBOX</small><strong>First reply recorded</strong></div><Check size={17}/></div>
+              <div className="proof-line"/><div className="proof-action proof-action-two"><span><CalendarDays size={17}/></span><div><small>NEXT FOLLOW-UP</small><strong>Tuesday at 10:00</strong></div><CheckCheck size={17}/></div>
+              <div className="proof-status"><span><Check size={16}/></span><div><strong>Nothing left to remember</strong><small>The date and details are saved.</small></div></div>
             </div>
           </div>
         </div>
-        <div className="proof-bottom"><ol className="proof-rail" aria-label="Example stages">{chapters.map((chapter, index) => <li key={chapter.short} data-current={(motion ? step : 2) === index}><span>0{index + 1}</span>{chapter.short}</li>)}</ol><a href="#in-action">Try the interactive example <ArrowDown size={15}/></a></div>
+        <div className="proof-bottom"><ol className="proof-rail" aria-label="Example stages">{chapters.map((chapter, index) => <li key={chapter.short} data-current={(motion ? step : 2) === index}><span>0{index + 1}</span>{chapter.short}</li>)}</ol><a href="#in-action">See more examples <ArrowDown size={15}/></a></div>
       </div>
     </div>
   </section>;

@@ -1,4 +1,5 @@
 import { Activity, ArrowUpRight, CreditCard, Inbox, LogOut, MessageCircle, PhoneCall } from "lucide-react";
+import type { Currency } from "@/lib/subscription";
 import { brandCss, logoPlate, logoUrl, savedTheme, type BrandedWorkspace } from "@/lib/brand";
 import OrbitBrand from "./orbit-brand";
 import SubscribePrompt from "./subscribe-prompt";
@@ -10,7 +11,7 @@ type Props = {
   studioHref?: string;
   owner?: boolean;
   clientId?: string;
-  brand?: BrandedWorkspace;
+  brand?: BrandedWorkspace & { currency?: Currency };
   tracking: boolean;
   whatsapp: boolean;
   calling: boolean;
@@ -41,6 +42,6 @@ export default function WorkspaceNav({ active, websiteHref, portalHref, studioHr
       <a href={owner ? studioHref : websiteHref} className="workspace-website">{owner ? "Admin dashboard" : "Website"} <ArrowUpRight size={16} aria-hidden="true"/></a>
       <a className="workspace-signout" href="/logout" target="_top" aria-label="Sign out"><LogOut size={17} aria-hidden="true"/><span>Sign out</span></a>
     </div>
-    {!subscribed && !owner && active !== "subscription" && <SubscribePrompt href={subscription}/>}
+    {!subscribed && !owner && active !== "subscription" && <SubscribePrompt href={subscription} currency={brand?.currency}/>}
   </header>;
 }

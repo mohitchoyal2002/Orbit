@@ -2,9 +2,9 @@ name: Test and deploy OrbitFlow
 
 on:
   push:
-    branches: [main]
+    branches: [main, qa]
   pull_request:
-    branches: [main]
+    branches: [main, qa]
   workflow_dispatch:
 
 permissions:
@@ -56,15 +56,18 @@ jobs:
           retention-days: 14
           if-no-files-found: error
 
-  # Runs only after every check above has passed. Set the repository variable CLOUDFLARE_DEPLOY to "off" to stop it.
+  # Runs only after every check above has passed: main goes to the live site and qa to the test site.
+  # Set the repository variable CLOUDFLARE_DEPLOY to "off" to stop both.
   deploy:
     needs: validate
-    if: github.ref == 'refs/heads/main' && vars.CLOUDFLARE_DEPLOY != 'off'
+    if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/qa') && vars.CLOUDFLARE_DEPLOY != 'off'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     concurrency:
-      group: orbitflow-cloudflare-deploy
+      group: orbitflow-cloudflare-deploy-${{ github.ref_name }}
       cancel-in-progress: false
+    env:
+      SITE: ${{ github.ref_name == 'main' && 'live' || 'test' }}
     steps:
       - name: Check the Cloudflare secrets
         env:
@@ -88,10 +91,15 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: npm run deploy:cloudflare -- live
-      - name: Check that the live site opens
+        run: npm run deploy:cloudflare -- "$SITE"
+      - name: Check that the site opens
         run: |
-          for host in www app admin; do
-            curl --fail --silent --show-error --location --retry 5 --retry-all-errors --max-time 30 --output /dev/null "https://$host.orbitflow.work/"
-            echo "$host.orbitflow.work opens" >> "$GITHUB_STEP_SUMMARY"
+          pages="https://www.orbitflow.work/ https://app.orbitflow.work/ https://admin.orbitflow.work/"
+          if [ "$SITE" = test ]; then
+            test_site=https://orbitflow.orbitflow-work.workers.dev
+            pages="$test_site/ $test_site/portal $test_site/studio"
+          fi
+          for page in $pages; do
+            curl --fail --silent --show-error --location --retry 5 --retry-all-errors --max-time 30 --output /dev/null "$page"
+            echo "$page opens" >> "$GITHUB_STEP_SUMMARY"
           done

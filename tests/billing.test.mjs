@@ -25,7 +25,7 @@ const db = { prepare, async batch(statements) {
   catch (err) { sqlite.exec('ROLLBACK'); throw err; }
 } };
 const keySecret = 'key-secret-for-tests-only', hookSecret = 'webhook-secret-for-tests-only';
-const testKeys = { ORBIT_RAZORPAY_KEY_ID: 'rzp_test_FakeKey000001', ORBIT_RAZORPAY_KEY_SECRET: keySecret, ORBIT_RAZORPAY_WEBHOOK_SECRET: hookSecret };
+const testKeys = { ORBIT_RAZORPAY_KEY_ID: 'rzp_test_FakeKey000001', ORBIT_RAZORPAY_KEY_SECRET: keySecret, ORBIT_RAZORPAY_WEBHOOK_SECRET: hookSecret, ORBIT_RAZORPAY_INTERNATIONAL: '' };
 const env = globalThis.__billingEnv = { DB: db, ORBIT_ADMIN_EMAIL: 'owner@example.test', ...googleEnv, ...testKeys };
 globalThis.__billingHeaders = new Headers();
 const built = await build({
@@ -70,13 +70,15 @@ globalThis.fetch = async (input, init = {}) => {
 };
 // One paid month, ending `end`.
 function charge(id, payment, end = Date.now() + 30 * DAY, status = 'active') {
-  const item = razorpay.subscriptions.get(id);
+  const item = razorpay.subscriptions.get(id), { amount } = razorpay.plans.find(plan => plan.id === item.plan_id).item;
   Object.assign(item, { status, paid_count: item.paid_count + 1, current_end: seconds(end) });
-  razorpay.invoices.set(id, [{ id: 'inv_' + payment.slice(4), status: 'paid', payment_id: payment, amount_paid: 299900, paid_at: seconds(Date.now()), billing_start: seconds(end - 30 * DAY), billing_end: seconds(end), customer_details: { email: 'client@example.test' } }, ...(razorpay.invoices.get(id) ?? [])]);
+  razorpay.invoices.set(id, [{ id: 'inv_' + payment.slice(4), status: 'paid', payment_id: payment, amount_paid: amount, paid_at: seconds(Date.now()), billing_start: seconds(end - 30 * DAY), billing_end: seconds(end), customer_details: { email: 'client@example.test' } }, ...(razorpay.invoices.get(id) ?? [])]);
 }
 
 const origin = 'https://orbit.example', count = table => sqlite.prepare(`SELECT COUNT(*) n FROM ${table}`).get().n;
 const auth = (email = 'client@example.test', id = 'member') => { globalThis.__billingHeaders = email ? signedIn(sqlite, email, id) : new Headers(); };
+// Signs in again, from this country. The Worker sets this header.
+const from = country => { auth(); globalThis.__billingHeaders.set('x-orbit-country', country); };
 const owner = () => auth('owner@example.test', 'owner');
 const call = (route, payload, headers = {}) => route.POST(new Request(`${origin}/api/test`, { method: 'POST', headers: { 'content-type': 'application/json', origin, ...headers }, body: JSON.stringify(payload) }));
 const read = (route, client) => route.GET(new Request(`${origin}/api/test?client=${client}`));
@@ -105,14 +107,15 @@ function workspace(role = 'admin', name = 'Purple') {
   member(id, 'client@example.test', 'member', role);
   return id;
 }
-async function subscribe(client, payment = 'pay_First', end) {
-  const { checkout } = await ok(await post({ action: 'start', client, plan: 'basic' }));
+async function subscribe(client, payment = 'pay_First', end, { currency, method } = {}) {
+  const { checkout } = await ok(await post({ action: 'start', client, plan: 'basic', currency }));
+  if (method) razorpay.subscriptions.get(checkout.subscriptionId).payment_method = method;
   charge(checkout.subscriptionId, payment, end);
   await ok(await post(proof(client, checkout.subscriptionId, payment)));
   return checkout.subscriptionId;
 }
 
-test('client subscriptions with UPI Autopay', async t => {
+test('client subscriptions with UPI Autopay or a card', async t => {
   await t.test('payment stays closed until Razorpay is set up, and live keys also need the webhook secret', async () => {
     reset(); const client = workspace();
     for (const change of [{ ORBIT_RAZORPAY_KEY_ID: '' }, { ORBIT_RAZORPAY_KEY_SECRET: '' }, { ORBIT_RAZORPAY_KEY_ID: 'rzp_live_FakeKey000001', ORBIT_RAZORPAY_WEBHOOK_SECRET: '' }]) {
@@ -127,7 +130,7 @@ test('client subscriptions with UPI Autopay', async t => {
     reset(); const client = workspace();
     const [first, second] = await Promise.all([post({ action: 'start', client, plan: 'basic' }), post({ action: 'start', client, plan: 'basic' })].map(async item => (await ok(await item)).checkout));
     assert.equal(first.subscriptionId, second.subscriptionId);
-    assert.deepEqual(first, { keyId: testKeys.ORBIT_RAZORPAY_KEY_ID, subscriptionId: first.subscriptionId, test: true, email: 'client@example.test' });
+    assert.deepEqual(first, { keyId: testKeys.ORBIT_RAZORPAY_KEY_ID, subscriptionId: first.subscriptionId, currency: 'INR', test: true, email: 'client@example.test' });
     assert.equal(razorpay.plans[0].period, 'monthly'); assert.equal(razorpay.plans[0].interval, 1); assert.equal(razorpay.plans[0].item.amount, 299900);
     const plans = razorpay.plans.length;
     assert.equal((await ok(await post({ action: 'start', client, plan: 'basic' }))).checkout.subscriptionId, first.subscriptionId);
@@ -277,6 +280,55 @@ test('client subscriptions with UPI Autopay', async t => {
     auth(null); assert.equal((await get(client, 'pay_First')).status, 401);
   });
 
+  await t.test('every region sees its own currency, and nobody pays a price they were not shown', async () => {
+    reset(); const client = workspace(), start = (currency, plan = 'basic') => post({ action: 'start', client, plan, currency });
+    for (const [country, currency, name] of [['US', 'USD', 'US dollars'], ['GB', 'GBP', 'British pounds'], ['DE', 'EUR', 'euros'], ['SE', 'EUR', 'euros'], ['AE', 'USD', 'US dollars']]) {
+      from(country);
+      const { state: now, currency: shown, payable } = await state(client);
+      assert.deepEqual([now, shown, payable], ['none', currency, false]);
+      assert.equal((await access.listActiveWorkspaces({ id: 'member', email: 'client@example.test' }))[0].currency, currency);
+      assert.match((await ok(await start(currency), 503)).error, new RegExp(`Payment in ${name} isn’t open yet, so nothing was charged`));
+      assert.equal((await start('INR')).status, 409, 'The rupee price is only for India');
+    }
+    from('IN'); assert.deepEqual([(await state(client)).currency, (await state(client)).payable], ['INR', true]);
+    assert.equal((await start('USD')).status, 409); assert.equal((await start('AUD')).status, 400);
+    assert.equal(razorpay.calls.length, 0);
+    env.ORBIT_RAZORPAY_INTERNATIONAL = 'on';
+    for (const [country, currency, amount] of [['US', 'USD', 4900], ['GB', 'GBP', 3900], ['FR', 'EUR', 4500], ['IN', 'INR', 299900]]) {
+      from(country); assert.equal((await state(client)).payable, true);
+      const { checkout } = await ok(await start(currency)), plan = razorpay.plans.at(-1);
+      assert.equal(checkout.currency, currency);
+      assert.deepEqual([plan.item.currency, plan.item.amount, razorpay.subscriptions.get(checkout.subscriptionId).plan_id], [currency, amount, plan.id]);
+    }
+    assert.equal(razorpay.plans.length, 4);
+  });
+
+  await t.test('a card subscription abroad keeps its currency and method everywhere', async () => {
+    reset(); const client = workspace(), rupees = workspace('admin', 'Rupees'); env.ORBIT_RAZORPAY_INTERNATIONAL = 'on';
+    from('US'); const id = await subscribe(client, 'pay_Dollar', undefined, { currency: 'USD', method: 'card' });
+    from('GB'); const pounds = workspace('admin', 'Pounds'); await subscribe(pounds, 'pay_Pound', undefined, { currency: 'GBP', method: 'card' });
+    from('DE'); const euros = workspace('admin', 'Euros'); await subscribe(euros, 'pay_Euro', undefined, { currency: 'EUR', method: 'card' });
+    from('IN'); await subscribe(rupees, 'pay_Rupee', undefined, { currency: 'INR', method: 'upi' });
+    // A trip, or a colleague in India, does not change what this workspace pays.
+    const saved = await state(client);
+    assert.deepEqual([saved.state, saved.currency, saved.method, saved.payments[0].amount, saved.payments[0].currency], ['active', 'USD', 'card', 49, 'USD']);
+    for (const [workspaceId, payment, amount, method] of [[client, 'pay_Dollar', '$49.00', 'Card'], [pounds, 'pay_Pound', '\\24339.00', 'Card'], [euros, 'pay_Euro', '\\20045.00', 'Card'], [rupees, 'pay_Rupee', 'Rs. 2,999.00', 'UPI Autopay']]) {
+      const file = await (await invoice.GET(new Request(`${origin}/api/subscription/invoice?client=${workspaceId}&payment=${payment}`))).text();
+      for (const part of [amount, `(${method})`]) assert.ok(file.includes(part), `${payment} ${part}`);
+    }
+    await ok(await event('refund.processed', null, { payment: { id: 'pay_Dollar', amount_refunded: 950 } }));
+    owner();
+    const { revenue, abroad } = (await ok(await admin.GET(new Request(`${origin}/api/admin`)))).subscriptions;
+    assert.equal(revenue, 2999, 'Other currencies are never added to rupees');
+    assert.deepEqual(abroad, [{ currency: 'USD', amount: 39.5 }, { currency: 'GBP', amount: 39 }, { currency: 'EUR', amount: 45 }]);
+    from('IN'); await ok(await post({ action: 'cancel', client }));
+    assert.equal(razorpay.subscriptions.get(id).status, 'cancelled');
+    sqlite.prepare('UPDATE subscriptions SET paid_until=? WHERE id=?').run(Date.now() - 1, id);
+    assert.deepEqual([(await state(client)).state, (await state(client)).currency], ['none', 'USD']);
+    assert.equal((await post({ action: 'start', client, plan: 'basic', currency: 'INR' })).status, 409);
+    await ok(await post({ action: 'start', client, plan: 'basic', currency: 'USD' }));
+  });
+
   await t.test('a missed event does not close a paying workspace', async () => {
     reset(); const client = workspace(), id = await subscribe(client);
     sqlite.prepare('UPDATE subscriptions SET paid_until=?').run(Date.now() - 20 * DAY); age();
@@ -365,12 +417,12 @@ test('client subscriptions with UPI Autopay', async t => {
     reset(); const client = workspace(); workspace('admin', 'Unpaid'); await subscribe(client);
     owner();
     const totals = async () => (await ok(await admin.GET(new Request(`${origin}/api/admin`)))).subscriptions;
-    assert.deepEqual(await totals(), { subscribed: 1, revenue: 2999, test: true, locked: true });
+    assert.deepEqual(await totals(), { subscribed: 1, revenue: 2999, abroad: [], test: true, locked: true });
     await ok(await event('refund.processed', null, { payment: { id: 'pay_First', amount_refunded: 99900 } }));
     await ok(await event('refund.processed', null, { payment: { id: 'pay_First', amount_refunded: 50000 } }));
     assert.equal((await totals()).revenue, 2000);
     env.ORBIT_RAZORPAY_KEY_ID = 'rzp_live_FakeKey000001';
-    assert.deepEqual(await totals(), { subscribed: 0, revenue: 0, test: false, locked: true });
+    assert.deepEqual(await totals(), { subscribed: 0, revenue: 0, abroad: [], test: false, locked: true });
     auth(); assert.equal((await state(client)).open, false);
     env.ORBIT_RAZORPAY_KEY_ID = ''; owner(); assert.equal(await totals(), undefined);
   });

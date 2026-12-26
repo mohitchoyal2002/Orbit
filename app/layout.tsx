@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { SITE_ORIGINS } from "@/lib/site-domains";
 import "./globals.css";
 import "./refinement.css";
 import "./experience.css";
@@ -9,11 +10,13 @@ import "./workspace-light.css";
 import { ExperienceProvider } from "@/components/experience-provider";
 
 export const metadata: Metadata = {
-  title: "OrbitFlow — Your business, in a better flow.",
-  description: "Practical AI automation for ambitious businesses. Connect your tools, follow up with leads and simplify customer support with OrbitFlow.",
+  metadataBase: new URL(SITE_ORIGINS.marketing),
+  title: "OrbitFlow — Lead follow-up for service businesses",
+  description: "Collect leads from your website, see who needs a reply and chat on WhatsApp from your own number. One private workspace for your whole team.",
   applicationName: "OrbitFlow",
   robots: { index: true, follow: true },
-  openGraph: { title: "OrbitFlow — Your business, in a better flow.", description: "Lead follow-ups, customer support and connected workflows. Practical AI automation built around your business.", type: "website", siteName: "OrbitFlow" },
+  openGraph: { title: "OrbitFlow — No lead left waiting", description: "Website leads, follow-ups and WhatsApp chats in one private workspace.", type: "website", siteName: "OrbitFlow", images: [{ url: "/images/orbitflow-share.jpg", width: 1200, height: 630, alt: "OrbitFlow. No lead left waiting." }] },
+  twitter: { card: "summary_large_image" },
   icons: {
     icon: "/favicon.svg",
     shortcut: "/favicon.svg",

@@ -52,6 +52,8 @@ export const platformSettings = sqliteTable("platform_settings", {
 export const subscriptions = sqliteTable("subscriptions", {
   id: text("id").primaryKey(), clientId: text("client_id").notNull().references(() => clients.id),
   plan: text("plan").notNull(), live: integer("live").notNull(),
+  // The currency never changes, so it also belongs to every payment. The method is known after the first payment.
+  currency: text("currency").notNull().default("INR"), method: text("method"),
   status: text("status").notNull().default("created"),
   paidUntil: integer("paid_until"),
   startedAt: integer("started_at"),
@@ -66,7 +68,7 @@ export const subscriptionPayments = sqliteTable("subscription_payments", {
   clientId: text("client_id").notNull().references(() => clients.id),
   live: integer("live").notNull(), amount: integer("amount").notNull(),
   refunded: integer("refunded").notNull().default(0), paidAt: integer("paid_at").notNull(),
-  invoiceId: text("invoice_id").notNull(), email: text("email").notNull().default(""),
+  invoiceId: text("invoice_id").notNull(), email: text("email").notNull().default(""), method: text("method").notNull().default("upi"),
   periodStart: integer("period_start"), periodEnd: integer("period_end"),
 }, t => [index("idx_subscription_payments_client").on(t.clientId, t.paidAt)]);
 export const supportRequests = sqliteTable("support_requests", {

@@ -6,7 +6,7 @@ import { OrbitMark } from "@/components/orbit-brand";
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import WorkspaceDialog from "@/components/workspace-dialog";
 import type { BrandLogo } from "@/lib/brand";
-import { rupees } from "@/lib/subscription";
+import { money, rupees } from "@/lib/subscription";
 import type { DashboardData, Workspace } from "@/lib/workspaces";
 import type { SiteNavigation } from "@/lib/site-domains";
 import Inbox from "./inbox";
@@ -16,6 +16,7 @@ import WhatsAppActivity from "./whatsapp";
 import NoticeToast from "@/components/notice-toast";
 
 const numbers = new Intl.NumberFormat("en-IN");
+const amounts = new Intl.ListFormat("en-GB");
 const dates = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 const weekdays = new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", weekday: "short" });
 const labels: Record<string, string> = {
@@ -114,7 +115,7 @@ export default function AdminDashboard({ navigation, clientHref }: { navigation:
   const displayed = data?.workspaces.filter(workspace => workspace.name.toLowerCase().includes(filter.trim().toLowerCase())) ?? [];
   const maxViews = Math.max(1, ...(data?.traffic.map(day => day.views) ?? []));
   const clients = data?.workspaces.filter(workspace => !workspace.demo).length ?? 0;
-  const { subscribed, revenue } = data?.subscriptions ?? { subscribed: 0, revenue: 0 };
+  const { subscribed, revenue, abroad } = data?.subscriptions ?? { subscribed: 0, revenue: 0, abroad: [] };
   const noticeShown = useCallback(() => setNotice(""), []);
 
   function open(next: Modal) {
@@ -225,7 +226,7 @@ export default function AdminDashboard({ navigation, clientHref }: { navigation:
         <section className="admin-stats admin-subscriptions" aria-label="Subscriptions">
           <div><span>Subscribed clients <CreditCard size={19}/></span><strong>{data ? numbers.format(subscribed) : "—"}</strong><small>{data ? `Out of ${numbers.format(clients)} ${clients === 1 ? "client" : "clients"}` : "Loading clients"}</small></div>
           <div><span>Without a subscription <UserX size={19}/></span><strong>{data ? numbers.format(Math.max(0, clients - subscribed)) : "—"}</strong><small>Demo workspaces not counted</small></div>
-          <div><span>Total revenue <IndianRupee size={19}/></span><strong>{data ? rupees.format(revenue) : "—"}</strong><small>{data && !data.subscriptions ? "Starts when online payment is connected" : data?.subscriptions?.test ? "Razorpay test mode, not real money" : "Collected from subscriptions"}</small></div>
+          <div><span>Total revenue <IndianRupee size={19}/></span><strong>{data ? rupees.format(revenue) : "—"}</strong><small>{data && !data.subscriptions ? "Starts when online payment is connected" : data?.subscriptions?.test ? "Razorpay test mode, not real money" : abroad.length ? `Plus ${amounts.format(abroad.map(item => money(item.amount, item.currency)))} from abroad` : "Collected from subscriptions"}</small></div>
         </section>
         <section className="admin-card admin-lock">
           <div><h2 id="subscription-lock">Subscription lock</h2><p id="subscription-lock-text">{!data ? "Loading…" : !data.subscriptions ? "Starts when online payment is connected."

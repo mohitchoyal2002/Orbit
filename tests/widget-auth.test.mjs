@@ -43,6 +43,42 @@ test('widget captures only consented activity and isolates each coaching site',a
   assert.equal(sql.prepare('SELECT visitor_id FROM widget_submissions WHERE site_id=?').get(site).visitor_id,null);
  });
  await t.test('phone-only enquiry works without analytics; retry creates one lead and no outgoing messages',async()=>{const {site,client}=seed(),e=enquiry();assert.equal((await post(site,{...e,contactConsent:false})).status,400);assert.equal((await post(site,e)).status,201);assert.equal((await post(site,e)).status,200);assert.equal((await post(site,{...e,name:'Changed'})).status,409);assert.equal(sql.prepare('SELECT COUNT(*) n FROM leads WHERE client_id=?').get(client).n,1);assert.equal(sql.prepare('SELECT COUNT(*) n FROM coaching_messages WHERE client_id=?').get(client).n,0);assert.equal(sql.prepare('SELECT visitor_id FROM widget_submissions WHERE site_id=?').get(site).visitor_id,null);});
+ await t.test('a number without a country code belongs to the country of the visitor',async()=>{
+  const {site,client}=seed();
+  const from=country=>({headers:{origin,'content-type':'application/json',...(country?{'x-orbit-country':country}:{})}});
+  const send=(country,phone)=>widget.handleWidget(new Request(api+'/api/widget/'+site,{method:'POST',...from(country),body:JSON.stringify(enquiry({phone}))}),site);
+  const config=async country=>(await (await widget.handleWidget(new Request(api+'/api/widget/'+site,from(country)),site)).json()).dialCode;
+  for(const [country,typed,saved] of [
+   ['US','(628) 555-0132','+16285550132'],['CA','1 604 555 0132','+16045550132'],['GB','07700 900123','+447700900123'],['GB','+44 (0)20 7946 0958','+442079460958'],
+   ['DE','0151 23456789','+4915123456789'],['FR','06 12 34 56 78','+33612345678'],['ES','612 345 678','+34612345678'],['IT','347 123 4567','+393471234567'],['IE','085 123 4567','+353851234567'],
+   ['IN','98765 43210','+919876543210'],[null,'9876543210','+919876543210'],['US','00447700900123','+447700900123'],['BR','+55 11 91234-5678','+5511912345678'],
+  ]){
+   sql.prepare('DELETE FROM rate_limits').run();
+   assert.equal((await send(country,typed)).status,201,`${country} ${typed}`);
+   assert.ok(sql.prepare('SELECT 1 FROM leads WHERE client_id=? AND phone=?').get(client,saved),`${country} ${typed} is ${saved}`);
+  }
+  for(const [country,typed] of [['US','123 456 7890'],['GB','9876543210'],['BR','11 91234 5678'],['US','call me']]){
+   sql.prepare('DELETE FROM rate_limits').run();
+   const response=await send(country,typed);
+   assert.equal(response.status,400);
+   assert.match((await response.json()).error,/start with \+ and the country code/i);
+  }
+  assert.deepEqual([await config('US'),await config('GB'),await config(null),await config('BR')],['1','44','91',null]);
+ });
+ await t.test('each business offers its own services, and older course sites keep working',async()=>{
+  const {client}=seed();login();
+  const save=(more={})=>tracking.POST(new Request(admin+'/api/tracking',{method:'POST',headers:{origin:admin,'content-type':'application/json'},body:JSON.stringify({action:'create',client,name:'Harbour Kitchens',origins:[origin],privacyUrl:origin+'/privacy',courses:[{id:'kitchen-renovation',label:'Kitchen renovation'},{id:'general',label:'General question'}],color:'#fa783c',retentionDays:30,...more})}));
+  for(const courses of [[],[{id:'a',label:'Same'},{id:'b',label:'same'}],[{id:'Bad ID',label:'Kitchen'}],[{id:'a',label:'x'}],Array.from({length:13},(_,i)=>({id:'s'+i,label:'Service '+i}))])assert.equal((await save({courses})).status,400);
+  const created=await save();assert.equal(created.status,201,await created.clone().text());
+  const site=sql.prepare("SELECT id FROM widget_sites WHERE client_id=? AND name='Harbour Kitchens'").get(client).id;
+  const {token}=await (await post(site,consent())).json(),view=course=>event({type:'course_view',path:'/',properties:{course}});
+  assert.equal((await post(site,{action:'events',token,events:[view('kitchen-renovation')]})).status,200);
+  assert.equal((await post(site,{action:'events',token,events:[view('mern')]})).status,400);
+  assert.equal((await post(site,enquiry())).status,400,'a service of another business is refused');
+  assert.equal((await post(site,enquiry({course:'kitchen-renovation'}))).status,201);
+  assert.equal(sql.prepare('SELECT brief FROM leads WHERE client_id=?').get(client).brief,'Kitchen renovation');
+  assert.equal((await (await report(site)).json()).courses[0].course,'kitchen-renovation');
+ });
  await t.test('offers need the new WhatsApp wording, and an old page only records what it showed',async()=>{
   const {site,client}=seed(),version=shared.WHATSAPP_NOTICE_VERSION;
   const lead=()=>sql.prepare('SELECT consent_at,consent_evidence FROM leads WHERE client_id=?').get(client);

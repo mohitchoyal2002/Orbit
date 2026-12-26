@@ -26,6 +26,6 @@ export function runtimeConfig() {
     ORBIT_META_CONFIG_ID?: string; ORBIT_META_WEBHOOK_TOKEN?: string;
     ORBIT_META_TOKEN_KEY?: string;
     ORBIT_RAZORPAY_KEY_ID?: string; ORBIT_RAZORPAY_KEY_SECRET?: string;
-    ORBIT_RAZORPAY_WEBHOOK_SECRET?: string;
+    ORBIT_RAZORPAY_WEBHOOK_SECRET?: string; ORBIT_RAZORPAY_INTERNATIONAL?: string;
   };
 }

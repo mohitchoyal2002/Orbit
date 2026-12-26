@@ -142,7 +142,7 @@ The local suite runs real API handlers against real SQLite migrations and stubbe
 
 - See `docs/billing.md` for payment, retries, invoices, the lock and going live.
 - Every client page has a **Subscribe** link to `/subscription`, and a prompt that opens once a day in each browser. The studio owner sees only the link. Both stop once the workspace is subscribed, and the link becomes **Manage subscription**.
-- `lib/subscription.ts` holds the two plans: **Basic** (₹2,999: enquiry inbox, follow-ups, AI tracking and WhatsApp marketing) and **AI Premium** (₹5,999: everything in Basic and AI calling). AI Premium has `available: false`, so its button is disabled and says "Coming soon".
+- `lib/subscription.ts` holds the two plans: **Basic** (₹2,999: enquiry inbox, follow-ups, AI tracking and WhatsApp marketing) and **AI Premium** (₹5,999: everything in Basic and AI calling). Clients outside India see prices in dollars, pounds or euros; see `docs/billing.md`. AI Premium has `available: false`, so its button is disabled and says "Coming soon".
 - The admin dashboard counts non-demo workspaces as clients. Its totals read `subscriptions` from `/api/admin`, which is absent until Razorpay keys are set, so it shows zero subscribed and ₹0.
 
 ## WhatsApp

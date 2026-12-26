@@ -121,7 +121,7 @@ export default function Connect({ setup, owner, returning, act, onConnected }: {
       <section className="ws-panel wa-needs" aria-labelledby="wa-needs"><h2 id="wa-needs">What you need</h2>
         <ul>{needs.map(({ Icon, title, text }) => <li key={title}><Icon size={20} aria-hidden="true"/><div><h3>{title}</h3><p>{text}</p></div></li>)}</ul>
       </section>
-      <section className="ws-panel wa-sample" aria-label="Example message"><MessagePreview business="Example message" body="Hi Riya Sharma, get 20% off every plan until Sunday. Reply here to book your slot." footer="Reply STOP to opt out" buttons={[{ type: "website", text: "See offers", value: "" }]}/></section>
+      <section className="ws-panel wa-sample" aria-label="Example message"><MessagePreview business="Example message" body="Hi Olivia Smith, get 20% off every plan until Sunday. Reply here to book your slot." footer="Reply STOP to opt out" buttons={[{ type: "website", text: "See offers", value: "" }]}/></section>
     </div>
   </div>;
 }

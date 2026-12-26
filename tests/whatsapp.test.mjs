@@ -342,10 +342,10 @@ test('WhatsApp workspace: connection, chats, templates and campaigns', async t =
     lead(client, '+919876543211', { consent_at: null, consent_evidence: '' });
     lead(client, '+919876543212', { opted_out_at: Date.now() });
     lead(client, '+919876543213', { consent_evidence: `v1; https://x.example; ${widget.WHATSAPP_UPDATES_NOTICE}` });
-    lead(client, '+919876543214', { consent_evidence: `v1; https://x.example; ${widget.WHATSAPP_NOTICE}`, status: 'won' });
+    lead(client, '+14155550132', { consent_evidence: `v1; https://x.example; ${widget.WHATSAPP_NOTICE}`, status: 'won' });
     lead(client, '');
     const { audience } = await ok(await get(`?client=${client}`));
-    assert.deepEqual(audience, { total: 2, statuses: [{ status: 'new', contacts: 1 }, { status: 'won', contacts: 1 }], optedOut: 1, updatesOnly: 1 });
+    assert.deepEqual(audience, { total: 2, statuses: [{ status: 'new', contacts: 1, plusOne: 0 }, { status: 'won', contacts: 1, plusOne: 1 }], optedOut: 1, updatesOnly: 1, plusOne: 1 });
     assert.equal((await campaign(client, offer, { values: {} })).status, 400);
     assert.equal((await campaign(client, offer, { audience: 'lost' })).status, 409);
     assert.equal((await campaign(client, template(client, { status: 'PENDING' }))).status, 409);
@@ -356,7 +356,7 @@ test('WhatsApp workspace: connection, chats, templates and campaigns', async t =
     assert.equal((await campaign(client, offer)).status, 409, 'one campaign sends at a time');
     await engine.processWhatsApp();
     await engine.processWhatsApp();
-    assert.deepEqual(sends().map(call => call.body.to).sort(), ['+919876543210', '+919876543214']);
+    assert.deepEqual(sends().map(call => call.body.to).sort(), ['+14155550132', '+919876543210']);
     const sent = sends().find(call => call.body.to === '+919876543210').body;
     assert.deepEqual(sent.template.components, [{ type: 'body', parameters: [{ type: 'text', parameter_name: 'name', text: 'Asha Verma' }, { type: 'text', parameter_name: 'offer', text: '20% off' }] }]);
     const state = await ok(await get(`?client=${client}`));
@@ -543,7 +543,7 @@ test('WhatsApp workspace: connection, chats, templates and campaigns', async t =
   await t.test('templates go to WhatsApp for review and follow its decisions', async () => {
     reset();
     const client = await connected();
-    const draft = (more = {}) => post({ action: 'createTemplate', client, title: 'Diwali Offer!', category: 'MARKETING', language: 'en', header: 'For you', body: 'Hi {{name}}, get {{offer}} until Sunday with us.', examples: { offer: '20% off' }, buttons: [{ type: 'website', text: 'See offers', value: 'https://purple.example/offers' }, { type: 'reply', text: 'Tell me more', value: '' }], ...more });
+    const draft = (more = {}, headers) => post({ action: 'createTemplate', client, title: 'Diwali Offer!', category: 'MARKETING', language: 'en', header: 'For you', body: 'Hi {{name}}, get {{offer}} until Sunday with us.', examples: { offer: '20% off' }, buttons: [{ type: 'website', text: 'See offers', value: 'https://purple.example/offers' }, { type: 'reply', text: 'Tell me more', value: '' }], ...more }, headers);
     for (const bad of [{ body: '{{name}} hello to you today' }, { body: 'Hi {{Name}} there friend' }, { examples: {} }, { header: 'Line\nbreak' }, { language: 'xx' }, { buttons: [{ type: 'website', text: 'Go', value: 'javascript:alert(1)' }] }]) assert.equal((await draft(bad)).status, 400, JSON.stringify(bad));
     assert.equal(meta.calls.length, 0);
     await ok(await draft(), 201);
@@ -555,6 +555,10 @@ test('WhatsApp workspace: connection, chats, templates and campaigns', async t =
     assert.deepEqual(body.components[3].buttons.map(item => item.type), ['QUICK_REPLY', 'URL']);
     await ok(await draft(), 201);
     assert.equal(meta.calls[1].body.name, 'diwali_offer_2');
+
+    await ok(await draft({ title: 'Call us', buttons: [{ type: 'call', text: 'Call us', value: '(628) 555-0132' }] }, { 'x-orbit-country': 'US' }), 201);
+    assert.equal(meta.calls[2].body.components[3].buttons[0].phone_number, '+16285550132');
+    assert.equal((await draft({ title: 'Call us', buttons: [{ type: 'call', text: 'Call us', value: '9876543210' }] }, { 'x-orbit-country': 'GB' })).status, 400);
 
     const decide = (event_, more = {}) => event([{ field: 'message_template_status_update', value: { event: event_, message_template_name: 'diwali_offer', message_template_language: 'en', reason: 'NONE', ...more } }]);
     const saved = () => ({ ...row("SELECT status,reason FROM whatsapp_templates WHERE name='diwali_offer'") });

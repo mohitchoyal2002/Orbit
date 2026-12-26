@@ -18,7 +18,7 @@
 }
 
 .orbit-ui {
-  background: radial-gradient(ellipse 60% 550px at 100% 0,#396cad1c,transparent),#101722;
+  background: radial-gradient(ellipse 60% 550px at 100% 0,#396cad1c,transparent) no-repeat,#101722;
   color: #f1f5fa;
 }
 .orbit-ui :is(p,li,td,label,button,input,textarea,select) { letter-spacing: normal; }

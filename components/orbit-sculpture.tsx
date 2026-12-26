@@ -119,11 +119,13 @@ export default function OrbitSculpture({ motion, variant = "orbit" }: { motion: 
         host.dataset.ready = "true";
       } catch { destroy(); /* The supplied poster remains the complete fallback. */ }
     };
-    const near = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { void start(); near.disconnect(); } }, { rootMargin: "250px" });
+    // The 3D code is large, so the page answers taps first. Safari has no requestIdleCallback.
+    const idle = (run: () => void) => window.requestIdleCallback ? window.requestIdleCallback(run, { timeout: 2000 }) : window.setTimeout(run, 300);
+    const near = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { idle(() => void start()); near.disconnect(); } }, { rootMargin: "250px" });
     near.observe(host);
     return () => { disposed = true; near.disconnect(); destroy(); };
   }, [motion, variant]);
   return <div ref={root} className={`orbit-sculpture sculpture-${variant}`} aria-hidden="true">
-    <img className="sculpture-fallback" src="/images/orbitflow-journey-poster.jpg" alt="" loading="lazy" width={1440} height={810}/>
+    <img className="sculpture-fallback" src="/images/orbitflow-journey-poster.jpg" alt="" loading={variant === "orbit" ? "eager" : "lazy"} fetchPriority={variant === "orbit" ? "high" : "auto"} width={1440} height={810}/>
   </div>;
 }

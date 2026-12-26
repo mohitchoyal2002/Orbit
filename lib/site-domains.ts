@@ -6,6 +6,8 @@ export const SITE_ORIGINS = {
 
 // The Worker overwrites this header from Request.url before rendering.
 export const SITE_HOST_HEADER = "x-orbit-site-host";
+// Same here: the visitor's country comes from Cloudflare, never from the visitor.
+export const COUNTRY_HEADER = "x-orbit-country";
 
 export function surfaceForHostname(hostname: string) {
   if (hostname === "admin.orbitflow.work") return "admin";
@@ -28,8 +30,9 @@ export function domainRedirect(request: Request): Response | null {
   if (request.method !== "GET" && request.method !== "HEAD") return null;
   const url = new URL(request.url);
   const surface = surfaceForHostname(url.hostname);
-  const marketingPage = ["/", "/privacy", "/robots.txt", "/sitemap.xml"].includes(url.pathname) || url.pathname.startsWith("/pride-ecotech");
-  if ((url.hostname === "orbitflow.work" && marketingPage) || (surface !== "marketing" && (url.pathname === "/privacy" || url.pathname.startsWith("/pride-ecotech")))) {
+  const policy = ["/privacy", "/terms", "/refunds"].includes(url.pathname);
+  const marketingPage = policy || ["/", "/robots.txt", "/sitemap.xml"].includes(url.pathname) || url.pathname.startsWith("/pride-ecotech");
+  if ((url.hostname === "orbitflow.work" && marketingPage) || (surface !== "marketing" && (policy || url.pathname.startsWith("/pride-ecotech")))) {
     url.protocol = "https:";
     url.host = "www.orbitflow.work";
   } else if ((surface === "admin" && url.pathname === "/studio") || (surface === "client" && url.pathname === "/portal")) {

@@ -5,13 +5,12 @@
 .orbit-ui .hero-grid { opacity:.6; background:linear-gradient(90deg,transparent 49.9%,#dceaff08 50%,transparent 50.1%); }
 .orbit-ui .hero-content { padding-top:168px; }
 .orbit-ui .hero-kicker { max-width:620px; }
-.orbit-ui .hero-kicker > span:last-child { display:none; }
 .orbit-ui .hero-eyebrow { color:#c3cddd; font-size:.875rem; letter-spacing:.1em; }
 .orbit-ui .hero h1 { max-width:670px; margin:30px 0; font-size:clamp(3.7rem,6.5vw,6.35rem); letter-spacing:-.035em; word-spacing:.05em; line-height:1.09; font-weight:600; }
 .orbit-ui .hero h1 > span,.orbit-ui .hero h1 > span:nth-child(2) { color:#f0f4fb; }
 .orbit-ui .hero h1 em { display:block; color:#ff966b; }
 .orbit-ui .hero-lower { display:flex; flex-direction:column; align-items:flex-start; gap:24px; max-width:510px; padding-bottom:0; }
-.orbit-ui .hero-description { color:#c0cbdb; font-size:1.0625rem; line-height:1.8; max-width:485px; }
+.orbit-ui .hero-description { color:#c0cbdb; font-size:1.0625rem; line-height:1.8; max-width:485px; text-wrap:pretty; }
 .orbit-ui .hero-footnote { color:#91a3bc; margin-top:18px; font-size:.875rem; }
 .orbit-ui .hero-actions { display:flex; flex-direction:row; align-items:center; flex-wrap:wrap; gap:16px 24px; }
 .orbit-ui .hero-actions .button-primary { color:#21120b; background:#ff9166; box-shadow:inset 0 1px #ffffff7d,0 8px 36px #ff704030; }
@@ -82,6 +81,8 @@
 .orbit-ui :is([role=status].op-notice,.ca-notice,.wt-notice) { border-left:3px solid #79d4b1; }
 .orbit-ui .op-error { border-left:3px solid #e89584; }
 
+/* Keeps the film card below the label under the ring. */
+@media(min-width:761px) { .orbit-ui .hero-content { min-height:770px; padding-top:190px; } }
 @media(min-width:1600px) { .orbit-ui .hero .orbit-sculpture { right:4%; width:45%; } }
 @media(max-width:1100px) {
  .orbit-ui .hero h1 { font-size:clamp(3.6rem,7vw,5.5rem); max-width:58%; }

@@ -39,7 +39,7 @@ export type WhatsAppMessage = {
 export const INDIA_RATES = { marketing: 0.8631, utility: 0.115, authentication: 0.115, service: 0.115 };
 
 export type OfferAllowance = { limit: number; used: number; waiting: number; resetsAt: number };
-const count = new Intl.NumberFormat("en-IN");
+const count = new Intl.NumberFormat("en");
 export const offerResetDay = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "long" });
 export const offersLeft = ({ limit, used, waiting }: OfferAllowance) => Math.max(0, limit - used - waiting);
 export function offerShortage(offers: OfferAllowance, needed: number) {
@@ -103,7 +103,7 @@ const failures: Record<string, string> = {
   "130497": "WhatsApp doesn’t allow your business to message this country.",
   "131026": "This number can’t get WhatsApp messages.",
   "131047": "The 24-hour reply window had closed.",
-  "131049": "WhatsApp held it back because they get many offers. Try another day.",
+  "131049": "WhatsApp held it back. It limits how many offers one person gets, and does not deliver offers to phones in the United States.",
   "131050": "They turned off offers from you in WhatsApp.",
 };
 export const failureReason = (code: string | null) =>
