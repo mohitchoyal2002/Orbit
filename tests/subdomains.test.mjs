@@ -214,6 +214,20 @@ test('the subscription page is private and only the owner can preview unfinished
   assert.doesNotMatch(locked, /<nav class="workspace-tabs"/);
 });
 
+test('prices follow the country that Cloudflare reports, not what the visitor claims', async () => {
+  const read = async (country, headers = {}) => {
+    const visit = new Request(`https://app.orbitflow.work/subscription?client=${activeClient}`, { headers: { cookie: signedIn(db, client.email, client.id, 'app.orbitflow.work').get('cookie'), ...headers } });
+    if (country) Object.defineProperty(visit, 'cf', { value: { country } });
+    return (await worker.fetch(visit, env, ctx)).text();
+  };
+  for (const [country, basic, premium] of [['US', '\\$49', '\\$99'], ['GB', '£39', '£79'], ['IE', '€45', '€89'], ['IN', '₹2,999', '₹5,999']]) {
+    const html = await read(country, { 'x-orbit-country': 'IN' });
+    for (const price of [basic, premium]) assert.match(html, new RegExp(`<strong>${price}</strong>`));
+    assert.equal(/Payment opens soon/.test(html), country !== 'IN');
+  }
+  assert.match(await read('', { 'x-orbit-country': 'US' }), /₹2,999/);
+});
+
 test('every client page links to the subscription page', async () => {
   for (const path of ['/tracking', '/calling', '/whatsapp']) {
     const html = await (await request('app.orbitflow.work', `${path}?client=${activeClient}`, client)).text();

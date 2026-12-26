@@ -6,6 +6,8 @@ export const SITE_ORIGINS = {
 
 // The Worker overwrites this header from Request.url before rendering.
 export const SITE_HOST_HEADER = "x-orbit-site-host";
+// Same here: the visitor's country comes from Cloudflare, never from the visitor.
+export const COUNTRY_HEADER = "x-orbit-country";
 
 export function surfaceForHostname(hostname: string) {
   if (hostname === "admin.orbitflow.work") return "admin";

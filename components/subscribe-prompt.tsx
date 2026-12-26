@@ -3,13 +3,13 @@
 import { useEffect, useState } from "react";
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import WorkspaceDialog from "@/components/workspace-dialog";
-import { planPeriod, plans, rupees } from "@/lib/subscription";
+import { money, planPeriod, plans, type Currency } from "@/lib/subscription";
 
 const KEY = "orbit-subscribe-prompt";
 const today = () => new Date().toLocaleDateString("en-CA");
 
 // Shows once a day in this browser. The day is saved when it opens, so a reload does not repeat it.
-export default function SubscribePrompt({ href }: { href: string }) {
+export default function SubscribePrompt({ href, currency = "INR" }: { href: string; currency?: Currency }) {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -35,8 +35,8 @@ export default function SubscribePrompt({ href }: { href: string }) {
       <DialogTitle>Subscribe to OrbitFlow</DialogTitle>
       <DialogDescription>Get leads, website visits and WhatsApp marketing in one place with Basic. AI Premium is coming soon.</DialogDescription>
     </DialogHeader>
-    <ul className="sub-prompt-plans">{plans.map(({ id, name, price, available }) => <li key={id}>
-      <span>{name}{!available && <small>Coming soon</small>}</span><span><strong>{rupees.format(price)}</strong> / {planPeriod}</span>
+    <ul className="sub-prompt-plans">{plans.map(({ id, name, prices, available }) => <li key={id}>
+      <span>{name}{!available && <small>Coming soon</small>}</span><span><strong>{money(prices[currency], currency)}</strong> / {planPeriod}</span>
     </li>)}</ul>
     <div className="sub-prompt-actions">
       <a className="button button-primary" href={href}>See plans</a>

@@ -1,7 +1,7 @@
 /** Cloudflare Worker entry point for the vinext-starter template. */
 import { handleImageOptimization, DEFAULT_DEVICE_SIZES, DEFAULT_IMAGE_SIZES } from "vinext/server/image-optimization";
 import handler from "vinext/server/app-router-entry";
-import { domainRedirect, SITE_HOST_HEADER, surfaceForHostname } from "../lib/site-domains";
+import { COUNTRY_HEADER, domainRedirect, SITE_HOST_HEADER, surfaceForHostname } from "../lib/site-domains";
 import { processVoiceCalls } from "../lib/voice";
 import { runAll } from "../lib/runner";
 import { androidAppAssociation } from "../lib/android-app";
@@ -51,6 +51,8 @@ const worker = {
 
     const requestHeaders = new Headers(request.headers);
     requestHeaders.set(SITE_HOST_HEADER, url.hostname);
+    const country = (request.cf as { country?: string } | undefined)?.country;
+    if (country) requestHeaders.set(COUNTRY_HEADER, country); else requestHeaders.delete(COUNTRY_HEADER);
     const result = await handler.fetch(new Request(request, { headers: requestHeaders }), env, ctx);
     const response = new Response(result.body, result);
     // Respond promptly to the form, then drain durable call jobs within the Worker's

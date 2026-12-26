@@ -9,7 +9,7 @@ Read this first if you are new to the project, whether you are a person or an AI
 | `AGENTS.md` | Commands, tests, architecture and coding rules |
 | `docs/PROJECT-CONTEXT.md` | Product background, brand, hosts, sign-in, privacy and AI calling history (written in September) |
 | `docs/whatsapp.md` | Client WhatsApp: Meta setup, rules, limits and costs |
-| `docs/billing.md` | Subscriptions, UPI Autopay, retries, invoices, the lock and going live |
+| `docs/billing.md` | Subscriptions, UPI Autopay, cards, prices by region, retries, invoices, the lock and going live |
 | `docs/cloudflare.md` | The live and test sites on Cloudflare, the domain, and what is left of the move |
 | `docs/CLIENT-OPERATIONS.md` | Leads, follow-ups and admin dashboard |
 | `docs/DESIGN-MOTION.md` | Look, layout and motion rules |
@@ -50,18 +50,19 @@ Since 26 December 2026 the live site has Razorpay **live** keys, on the owner's 
 | Client logo, with a dashboard theme chosen by Gemini | Live since 26 December 2026 |
 | WhatsApp for clients: connect, chats, templates, campaigns | Built and tested against a fake Meta. **No real Meta account has been connected and no real message sent** |
 | Monthly offer limit and Meta cost estimate | Built. Payment for extra offers does not exist |
+| Card payment, and prices in dollars, pounds and euros | Built and tested, **not deployed yet**: it needs migration `0017`. A card payment worked in Razorpay test mode. Payment outside India stays closed until Razorpay approves International Cards; see `docs/billing.md` |
 | Subscriptions with UPI Autopay, invoices and admin totals | Live with Razorpay live keys. Subscribing and cancelling were tried with test keys only. **No real payment yet.** The owner turns the client lock on or off on the admin dashboard |
 | AI calling | Older work with an unsolved delivery problem. See "AI calling" in `docs/PROJECT-CONTEXT.md` |
 
-Commit `d938b14` renumbered the migrations: `0008_flippant_mindworm` came first on the live database, so the workspace and WhatsApp migrations are now `0009` to `0013`. Billing added `0014_subscriptions`, the lock switch added `0015_platform_settings`, and client logos add `0016_workspace_brands`.
+Commit `d938b14` renumbered the migrations: `0008_flippant_mindworm` came first on the live database, so the workspace and WhatsApp migrations are now `0009` to `0013`. Billing added `0014_subscriptions`, the lock switch added `0015_platform_settings`, client logos add `0016_workspace_brands`, and currencies add `0017_subscription_currency`.
 
 ## What the owner decided
 
 **Plans**
-- Basic is ₹2,999 a month: enquiry inbox, follow-ups, AI tracking and WhatsApp marketing.
+- Basic is ₹2,999 a month in India, $49 in the United States and everywhere else, £39 in the United Kingdom and €45 in the European Union: enquiry inbox, follow-ups, AI tracking and WhatsApp marketing.
 - AI Premium is ₹5,999 a month: everything in Basic plus AI calling. It stays disabled as "Coming soon". Clients who already have AI calling keep it until Premium opens.
-- Payment uses Razorpay with UPI Autopay only, charged every month.
-- A failed payment is tried again every day, then the subscription is cancelled. The owner asked for five retries, but UPI allows three.
+- Payment uses Razorpay, charged every month: UPI Autopay or a card in India, and a card elsewhere.
+- A failed payment is tried again every day, then the subscription is cancelled. The owner asked for five retries, but Razorpay allows three.
 - Clients can download every invoice as a PDF from "Manage subscription".
 - WhatsApp and AI tracking turn on by themselves with the first payment. The admin can turn them off.
 - The invoice shows only "OrbitFlow" as the seller for now. The owner will decide later about a business name, address and GSTIN.
@@ -98,6 +99,7 @@ Commit `d938b14` renumbered the migrations: `0008_flippant_mindworm` came first 
 | 4 | Create the Razorpay account | Owner | Done. Test keys go only in the local `.env` |
 | 5 | Publish the lock switch | Agent | Done |
 | 6 | Try one live payment. Live keys are set, UPI Autopay is on in the Razorpay account, and webhooks exist in both Razorpay modes with the same secret | Owner | Step 4 of "Going live" in `docs/billing.md` |
+| 6b | Open payment outside India: Udyam certificate, change the Razorpay account to Sole Proprietorship, add the missing policy pages, activate International Cards | Owner, then agent | "Prices and regions" in `docs/billing.md` |
 | 7 | Schedule every background task | Agent | Done as a Cloudflare cron |
 | 8 | Finish the Cloudflare move: clients and new keys | Owner and agent | "Still to do" in `docs/cloudflare.md` |
 | 9 | Apply to become a Solution Partner, then share the credit line with clients | Owner, then agent | Meta's approval |
@@ -114,7 +116,7 @@ About task 7: `runAll` in `lib/runner.ts` runs everything. Work that was due ove
 - **Provider requests:** use `redirect: "manual"`. Cloudflare Workers reject `redirect: "error"`. Several older WhatsApp, HubSpot, email and AI requests used it and probably failed live. They are fixed here but not checked live.
 - **Several sessions:** other AI sessions also push to GitHub and publish. Run `git fetch` and compare with `origin/main` before starting.
 - **D1 search:** patterns for `LIKE` over 50 bytes fail, and a Hindi name can pass that. Use `instr`, as in `lib/whatsapp-messages.ts`.
-- **Missing migrations:** without `0008` to `0016`, the client and admin pages fail.
+- **Missing migrations:** without `0008` to `0017`, the client and admin pages fail.
 - **Local migrations:** Wrangler's local simulator does not run on the owner's machine because its GLIBC is too old. Remote commands such as `deploy` and `d1 execute --remote` do run. The last three were applied to the SQLite file under `.wrangler/state` with Node's `node:sqlite`, then recorded in `d1_migrations`. Back up the file first.
 - **Local sign-in:** `npm run dev` accepts only Google sign-in on `http://localhost:5173`. To look at private pages without it, the earlier work served `dist/` from a small Node server with an in-memory database, a stub for `cloudflare:workers`, fake Meta replies and a test Google session. It was kept in `/tmp/opencode/preview`, outside the repository, and may be gone.
 - **Builds:** several suites and that preview read `dist/`. Do not build while one of them is running.

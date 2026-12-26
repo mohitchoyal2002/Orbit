@@ -4,9 +4,10 @@ import { isStudioOwnerEmail } from "@/lib/admin";
 import { requestOriginAllowed, readBoundedJson } from "@/lib/enquiries";
 import type { z } from "zod";
 import { headers } from "next/headers";
-import { SITE_HOST_HEADER } from "./site-domains";
+import { COUNTRY_HEADER, SITE_HOST_HEADER } from "./site-domains";
 import type { BrandedWorkspace } from "./brand";
-import { subscribedSql, workspaceLocked, workspaceOpenSql } from "./subscription-access";
+import { currencyFor, type Currency } from "./subscription";
+import { subscribedSql, workspaceCurrencySql, workspaceLocked, workspaceOpenSql } from "./subscription-access";
 
 export const workspaceRoles = ["admin", "operator", "viewer"] as const;
 export type WorkspaceRole = typeof workspaceRoles[number] | "owner";
@@ -40,15 +41,19 @@ export type ActiveWorkspace = BrandedWorkspace & {
   whatsapp_enabled: number;
   calling_enabled: number;
   subscribed: number;
+  // Prices are shown in this currency.
+  currency: Currency;
   // Only client members are locked out. The studio owner can always open a workspace.
   locked: number;
 };
+
+export const visitorCurrency = async () => currencyFor((await headers()).get(COUNTRY_HEADER));
 
 export async function listActiveWorkspaces(user: { id: string | null; email: string }) {
   const db = database();
   const owner = isStudioOwnerEmail(user.email);
   const fields = `c.id,c.name,c.active,c.tracking_enabled,c.whatsapp_enabled,COALESCE(v.admin_enabled,0) AS calling_enabled,
-    b.accent,b.base,b.highlight,b.mode,b.backdrop,b.updated_at AS logo_at,${subscribedSql("c.id")} AS subscribed,${owner ? "0" : `NOT ${workspaceOpenSql("c.id")}`} AS locked`;
+    b.accent,b.base,b.highlight,b.mode,b.backdrop,b.updated_at AS logo_at,${subscribedSql("c.id")} AS subscribed,${workspaceCurrencySql("c.id")} AS currency,${owner ? "0" : `NOT ${workspaceOpenSql("c.id")}`} AS locked`;
   const source = "clients c LEFT JOIN voice_settings v ON v.client_id=c.id LEFT JOIN workspace_brands b ON b.client_id=c.id";
   const query = owner
     ? db.prepare(`SELECT ${fields} FROM ${source}
@@ -57,7 +62,8 @@ export async function listActiveWorkspaces(user: { id: string | null; email: str
         WHERE c.active=1 AND EXISTS(SELECT 1 FROM memberships m WHERE m.client_id=c.id AND m.active=1
           AND (m.user_id=? OR (m.user_id IS NULL AND m.email=?))) ORDER BY c.name,c.id LIMIT 200`)
       .bind(user.id,user.email.toLowerCase());
-  return (await query.all<ActiveWorkspace>()).results;
+  const { results } = await query.all<Omit<ActiveWorkspace, "currency"> & { currency: Currency | null }>(), currency = await visitorCurrency();
+  return results.map((item): ActiveWorkspace => ({ ...item, currency: item.currency ?? currency }));
 }
 
 export async function clientAccess(clientId: string, permission: "read" | "operate" | "admin" = "read", allowLocked = false) {

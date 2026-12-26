@@ -1,4 +1,6 @@
-export type Checkout = { keyId: string; subscriptionId: string; email: string; test: boolean };
+import type { Currency } from "@/lib/subscription";
+
+export type Checkout = { keyId: string; subscriptionId: string; currency: Currency; email: string; test: boolean };
 export type PaymentProof = { razorpay_payment_id: string; razorpay_subscription_id: string; razorpay_signature: string };
 type RazorpayWindow = Window & { Razorpay?: new (options: object) => { open: () => void } };
 
@@ -18,16 +20,18 @@ function loadScript() {
   return loading;
 }
 
-// Resolves with the signed payment, or with null when the window is closed first.
-export async function payByUpi({ keyId, subscriptionId, email }: Checkout, planName: string) {
+// UPI works only in rupees. Resolves with the signed payment, or with null when the window is closed first.
+export async function pay({ keyId, subscriptionId, currency, email }: Checkout, planName: string) {
   await loadScript();
   const { Razorpay } = window as RazorpayWindow;
   if (!Razorpay) throw new Error("The payment window didn’t open. Refresh the page and try again.");
+  const upi = currency === "INR";
+  const block = { name: upi ? "Pay with UPI or card" : "Pay with card", instruments: [...(upi ? [{ method: "upi" }] : []), { method: "card" }] };
   return new Promise<PaymentProof | null>(resolve => {
     new Razorpay({
       key: keyId, subscription_id: subscriptionId, name: "OrbitFlow", description: `${planName}, every month`,
       prefill: { email }, theme: { color: "#ff8a5f" },
-      config: { display: { blocks: { upi: { name: "Pay with UPI", instruments: [{ method: "upi" }] } }, sequence: ["block.upi"], preferences: { show_default_blocks: false } } },
+      config: { display: { blocks: { monthly: block }, sequence: ["block.monthly"], preferences: { show_default_blocks: false } } },
       handler: (proof: PaymentProof) => resolve(proof),
       modal: { ondismiss: () => resolve(null) },
     }).open();
