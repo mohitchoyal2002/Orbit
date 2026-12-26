@@ -12,7 +12,7 @@ There are two sites on Cloudflare, each with its own Worker, database and secret
 | Deploy | Push to `qa`, or `npm run deploy:cloudflare` | Push to `main`, or `npm run deploy:cloudflare -- live` |
 | Wrangler commands | `--env ""` | `--env live` |
 
-Both use Razorpay test keys and the five-minute schedule. The account is on Workers Paid.
+The live site uses Razorpay live keys and the test site uses test keys. Both run the five-minute schedule. The account is on Workers Paid.
 
 ## What changed from ChatGPT Sites
 
@@ -74,7 +74,7 @@ Create the workspaces and members again. Their IDs, intake keys and widget codes
 
 ### 2. Change the keys
 
-The owner pasted the keys into a chat on 25 December. Replace the Resend, Google, Gemini, Sarvam and Razorpay keys, and the Razorpay webhook secret, before real payments start.
+The owner pasted the keys into a chat on 25 and 26 December. Replace the Resend, Google, Gemini, Sarvam and Razorpay keys, and the Razorpay webhook secret. The live Razorpay keys are already in use, so replace those first.
 
 ### 3. Clean up after a few quiet days
 

@@ -42,10 +42,12 @@ A client cannot open the workspace without a subscription. The lock starts as so
 
 1. Publish with migration `0014_subscriptions`.
 2. In the Razorpay dashboard, in live mode, add a webhook for `https://www.orbitflow.work/api/subscription/webhook`. Choose a long random secret and select every `subscription.*` event and `refund.processed`.
-3. Set `ORBIT_RAZORPAY_KEY_ID`, `ORBIT_RAZORPAY_KEY_SECRET` and `ORBIT_RAZORPAY_WEBHOOK_SECRET` in the Sites settings. With live keys, payment stays closed until the webhook secret (16 or more characters) is set.
+3. Set `ORBIT_RAZORPAY_KEY_ID`, `ORBIT_RAZORPAY_KEY_SECRET` and `ORBIT_RAZORPAY_WEBHOOK_SECRET` as secrets of the live Worker. With live keys, payment stays closed until the webhook secret (16 or more characters) is set.
 4. Subscribe once with a real UPI app, download the invoice, then cancel and refund it.
 
 Every existing client without a subscription is locked out from step 3. Tell them first, or turn **Subscription lock** off on the admin dashboard until step 4 is done.
+
+Steps 1 to 3 were done on 26 December 2026 on Cloudflare, where the keys are Worker secrets.
 
 Not checked yet: a real webhook delivery, a failed renewal in Razorpay's own test mode, and any live payment. To test a failure, open an active test subscription in the Razorpay dashboard and use **Charge this now** as a failure four times.
 

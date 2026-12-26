@@ -40,7 +40,7 @@ OrbitFlow helps service businesses in India follow up on their enquiries. The ow
 
 The live site runs in the owner's own Cloudflare account since 26 December 2026, next to a separate test site. Both started with empty databases, because the owner does not want the old data copied. The old ChatGPT Site still exists without its domains. See `docs/cloudflare.md`.
 
-The owner chose to run it with Razorpay **test** keys for now, so no real money is charged and any client can subscribe without paying. Do not run `git checkout`, `git clean`, `git stash` or `git reset` on uncommitted work.
+Since 26 December 2026 the live site has Razorpay **live** keys, on the owner's request, so subscribing there charges real money. The test site keeps test keys. Do not run `git checkout`, `git clean`, `git stash` or `git reset` on uncommitted work.
 
 | Area | State |
 | --- | --- |
@@ -50,7 +50,7 @@ The owner chose to run it with Razorpay **test** keys for now, so no real money 
 | Client logo, with a dashboard theme chosen by Gemini | Live since 26 December 2026 |
 | WhatsApp for clients: connect, chats, templates, campaigns | Built and tested against a fake Meta. **No real Meta account has been connected and no real message sent** |
 | Monthly offer limit and Meta cost estimate | Built. Payment for extra offers does not exist |
-| Subscriptions with UPI Autopay, invoices and admin totals | Live with Razorpay test keys. Subscribing and cancelling work there. **No real payment yet.** The owner turns the client lock on or off on the admin dashboard |
+| Subscriptions with UPI Autopay, invoices and admin totals | Live with Razorpay live keys. Subscribing and cancelling were tried with test keys only. **No real payment yet.** The owner turns the client lock on or off on the admin dashboard |
 | AI calling | Older work with an unsolved delivery problem. See "AI calling" in `docs/PROJECT-CONTEXT.md` |
 
 Commit `d938b14` renumbered the migrations: `0008_flippant_mindworm` came first on the live database, so the workspace and WhatsApp migrations are now `0009` to `0013`. Billing added `0014_subscriptions`, the lock switch added `0015_platform_settings`, and client logos add `0016_workspace_brands`.
@@ -97,7 +97,7 @@ Commit `d938b14` renumbered the migrations: `0008_flippant_mindworm` came first 
 | 3 | Set the five `ORBIT_META_*` values and test with a real number | Owner and agent | Task 2 |
 | 4 | Create the Razorpay account | Owner | Done. Test keys go only in the local `.env` |
 | 5 | Publish the lock switch | Agent | Done |
-| 6 | Replace the test keys with live keys, then try one live payment. Webhooks exist in both Razorpay modes with the same secret | Owner and agent | Task 5. Steps are in `docs/billing.md` |
+| 6 | Try one live payment. Live keys are set, UPI Autopay is on in the Razorpay account, and webhooks exist in both Razorpay modes with the same secret | Owner | Step 4 of "Going live" in `docs/billing.md` |
 | 7 | Schedule every background task | Agent | Done as a Cloudflare cron |
 | 8 | Finish the Cloudflare move: clients and new keys | Owner and agent | "Still to do" in `docs/cloudflare.md` |
 | 9 | Apply to become a Solution Partner, then share the credit line with clients | Owner, then agent | Meta's approval |
