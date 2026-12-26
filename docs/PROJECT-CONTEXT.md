@@ -192,11 +192,15 @@ Repeated clicks by one visitor are multiple events/views, while the visitor/sess
 Useful host-page attributes include:
 
 ```html
-data-orbit-course="mern"
-data-orbit-action="book-demo"
-data-orbit-form="admissions"
-data-orbit-video="course-intro"
+data-orbit-service="kitchen-renovation"
+data-orbit-action="get-quote"
+data-orbit-form="contact"
+data-orbit-video="intro"
 ```
+
+Each website lists its own services in `/tracking`, up to 12, and shows their tags. `data-orbit-course` is the first name of `data-orbit-service`; keep supporting it, because older websites use it. The code and database still call services "courses".
+
+A phone number without a country code gets the code of the visitor's country, from Cloudflare (`lib/phone.ts`). The form says which code that is. Where the country is not in that list, the number needs its own code.
 
 Tracked data is stored in D1 by client and site. The authenticated export is paginated, excludes contact fields and labels activity as untrusted input for future AI processing.
 

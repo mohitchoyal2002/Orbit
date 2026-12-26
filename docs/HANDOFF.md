@@ -19,11 +19,11 @@ If this file and the code disagree, trust the code, then correct this file. The 
 
 ## The product in short
 
-OrbitFlow helps service businesses in India follow up on their enquiries. The owner sells it as a monthly subscription. Each client business gets one private workspace. One deployment serves three sites:
+OrbitFlow helps service businesses follow up on their leads. The first clients are in India; since 26 December 2026 the owner’s focus is the United States, the United Kingdom and the European Union, so nothing on the public site may assume one country or one kind of business. The owner sells it as a monthly subscription. Each client business gets one private workspace. One deployment serves three sites:
 
 | Site | Who uses it | Main paths |
 | --- | --- | --- |
-| `www.orbitflow.work` | Public | Marketing pages and the enquiry form |
+| `www.orbitflow.work` | Public | Marketing page, contact form, `/privacy`, `/terms` and `/refunds` |
 | `admin.orbitflow.work` | Only the owner | `/studio`: Dashboard, Inbox, WhatsApp, Help & Support |
 | `app.orbitflow.work` | Clients | `/portal` (enquiry inbox), `/whatsapp`, `/tracking`, `/calling`, `/subscription` |
 
@@ -46,6 +46,7 @@ Since 26 December 2026 the live site has Razorpay **live** keys, on the owner's 
 | --- | --- |
 | Admin dashboard, inbox, support requests, archive and restore | Built |
 | Client workspace and marketing redesign | Built |
+| Public site rewritten for the US, UK and EU, terms and refund pages, a widget with each business’s own services, phone numbers by country | Built and tested, **not deployed yet** |
 | Feature switches for each workspace | Built. AI tracking, WhatsApp and AI calling tabs show only when the admin turns them on |
 | Client logo, with a dashboard theme chosen by Gemini | Live since 26 December 2026 |
 | WhatsApp for clients: connect, chats, templates, campaigns | Built and tested against a fake Meta. **No real Meta account has been connected and no real message sent** |
@@ -68,6 +69,13 @@ Commit `d938b14` renumbered the migrations: `0008_flippant_mindworm` came first 
 - The invoice shows only "OrbitFlow" as the seller for now. The owner will decide later about a business name, address and GSTIN.
 - The workspace opens only for subscribers. The owner can open every workspace without a subscription. A prompt to subscribe shows once a day.
 - Admin shows subscribed clients, clients without a subscription and total revenue.
+
+**Public site**
+- One message: no lead left waiting. It sells the product as it is today, with one call to action, "Get a demo". Use words that suit both the US and the UK: "lead" and "request", not "enquiry", "counsellor" or "institute".
+- Prices follow the visitor's country, as in the app. Launch, Grow and Evolve are gone, because their rupee prices had no foreign version. **Custom** replaced them, with a quote instead of a price. The agent chose that; the owner has not confirmed it.
+- Meta does not deliver WhatsApp offers to phone numbers in the United States. The page, the FAQ and the campaign screen say so. Keep that until Meta changes it.
+- Refund rule: no refunds, cancel any time, and the workspace stays open until the paid month ends. The owner still has to review the text of `/terms`, `/refunds` and `/privacy`.
+- Never claim GDPR compliance or that payment outside India is open.
 
 **Client logo**
 - The admin can choose a logo while creating a workspace, or later from "Edit workspace". The client's workspace shows it and takes its colours. The owner wants Gemini to choose the theme at that moment, light or dark to suit the logo, and the choice to be saved with the workspace. A workspace without a logo keeps the OrbitFlow look exactly. See "Client brands" in `docs/DESIGN-MOTION.md`.
@@ -99,7 +107,8 @@ Commit `d938b14` renumbered the migrations: `0008_flippant_mindworm` came first 
 | 4 | Create the Razorpay account | Owner | Done. Test keys go only in the local `.env` |
 | 5 | Publish the lock switch | Agent | Done |
 | 6 | Try one live payment. Live keys are set, UPI Autopay is on in the Razorpay account, and webhooks exist in both Razorpay modes with the same secret | Owner | Step 4 of "Going live" in `docs/billing.md` |
-| 6b | Open payment outside India: Udyam certificate, change the Razorpay account to Sole Proprietorship, add the missing policy pages, activate International Cards | Owner, then agent | "Prices and regions" in `docs/billing.md` |
+| 6b | Open payment outside India: Udyam certificate, change the Razorpay account to Sole Proprietorship, publish the policy pages (written, not deployed yet), activate International Cards | Owner, then agent | "Prices and regions" in `docs/billing.md` |
+| 6c | Switch on OrbitFlow’s own visitor tracking on the live site. The page asks for site `a17be54e-…`, which does not exist in the new live database, so the widget answers 404 and "Privacy & activity" never appears | Agent | The owner’s OK to add the row |
 | 7 | Schedule every background task | Agent | Done as a Cloudflare cron |
 | 8 | Finish the Cloudflare move: clients and new keys | Owner and agent | "Still to do" in `docs/cloudflare.md` |
 | 9 | Apply to become a Solution Partner, then share the credit line with clients | Owner, then agent | Meta's approval |

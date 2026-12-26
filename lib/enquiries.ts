@@ -1,12 +1,13 @@
 import { z } from "zod";
+import { enquiryGoals, enquiryPlans } from "./enquiry-options";
 
 export const enquirySchema = z.object({
   name: z.string().trim().min(2, "Please enter your full name.").max(100),
   email: z.string().trim().email("Please enter a valid email address.").max(254).transform(value => value.toLowerCase()),
-  company: z.string().trim().min(2, "Please enter your company name.").max(160),
-  message: z.string().trim().min(15, "Please tell us a little more about your project (at least 15 characters).").max(3000),
-  goal: z.enum(["Lead follow-up", "Customer support", "Daily operations", "Something else"]),
-  plan: z.enum(["Discovery", "Launch", "Grow", "Evolve"]),
+  company: z.string().trim().min(2, "Please enter your business name.").max(160),
+  message: z.string().trim().min(15, "Please tell us a little more (at least 15 characters).").max(3000),
+  goal: z.enum(enquiryGoals),
+  plan: z.enum(enquiryPlans),
   requestId: z.string().uuid(),
   startedAt: z.number().int().positive(),
   website: z.string().max(200).optional().default(""),

@@ -12,7 +12,7 @@ Headings use Plus Jakarta Sans at 600–700, with Inter at 400–700 for body te
 
 `components/cinematic-backdrop.tsx` renders two viewport-sized ambient scenes. Sections in `app/marketing.tsx` select their scene with `data-film="orbit"` or `data-film="workspace"` when the section passes the middle of the viewport. Scene opacity transitions over 1.15 seconds; a bounded scroll offset adds gentle parallax without changing normal scrolling. `data-film="story"` pauses both ambient films while the dedicated scroll film is in focus.
 
-The marketing page includes a **lead-flow story immediately after the hero**, implemented in `components/lead-flow-story.tsx`. An original simulated coaching enquiry moves through capture, approved course information, and a demo slot. No messages are sent by the marketing example. The CTA opens the existing enquiry form; it does not claim to book a calendar appointment.
+The marketing page includes a **lead-flow story immediately after the hero**, implemented in `components/lead-flow-story.tsx`. A made-up lead, Olivia, asks about a kitchen renovation: the request arrives, the team replies, and a follow-up date is set. The page says it is simulated and that no messages are sent. The CTA opens the contact form; it does not claim to book an appointment.
 
 `lib/scroll-story.mjs` maps native scroll geometry to a bounded 0–1 film position, three chapters and two state reveals. Forward and reverse scrolling seek the same timeline; no on-mount timer drives the sequence. Seeks are limited to decoded, visible media, skip tiny changes and coalesce while a seek is pending. The film stops work in hidden tabs and outside the viewport. No smooth-scroll replacement or wheel/touch interception is used.
 
@@ -52,9 +52,9 @@ Visual reference: the user-supplied [Jerry Rogers Instagram reel](https://www.in
 | --- | --- |
 | Full-screen environmental imagery | Original graphite-metal brand film fills the story stage |
 | Camera journey through successive landscapes | Native scroll controls the film in either direction |
-| Stable text panel over changing scenery | A readable three-chapter coaching workflow remains in place |
-| Compact journey/progress indicators | Enquiry, helpful reply and demo-booking rail |
-| Large, brief hook above visual proof | One enquiry becomes a clear next step; explicit simulation label |
+| Stable text panel over changing scenery | A readable three-chapter lead story remains in place |
+| Compact journey/progress indicators | Request, reply and follow-up rail |
+| Large, brief hook above visual proof | One message becomes a clear next step; explicit simulation label |
 | Small controls that do not obscure the scene | Existing demo CTA, skip-to-example link and persistent motion control |
 
 The site keeps OrbitFlow's graphite/orange identity rather than adopting the reference's mountain-travel subject. The business goal is a qualified demo enquiry, not a promise of guaranteed conversions or a fabricated customer success story. Admin and client workspaces remain operational surfaces without decorative video.

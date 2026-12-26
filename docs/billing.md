@@ -15,12 +15,13 @@ Clients pay the plan price every month through Razorpay Subscriptions. The first
 - The country comes from Cloudflare for each request. The Worker passes it on in `x-orbit-country` and drops any value a visitor sends.
 - After the first payment, a workspace keeps its currency. A trip or a colleague in another country does not change it.
 - The browser sends the currency it showed. If it is not the workspace's currency, nothing is charged and the client is asked to refresh.
+- The public page shows the same prices with the same rule. `app/page.tsx` passes the currency to `app/marketing.tsx`.
 - UPI works only in rupees. Razorpay pays the owner in rupees for every currency.
 
 **Payment outside India is closed.** Razorpay refuses other currencies ("Currency provided is not supported") until it approves International Cards, and its documentation offers those only to registered businesses. The owner's account is an individual one. Until then these clients see their price and "Payment opens soon". To open it:
 
 1. Owner: get a Udyam certificate and one more proof of business, then ask Razorpay support to change the account from Individual to Sole Proprietorship. The PAN stays the same, so the account and keys stay too.
-2. The website needs pages for terms, privacy, refunds and cancellation, and shipping. Only the privacy page exists.
+2. The website needs pages for terms, privacy, refunds and cancellation, and shipping. They are `/terms`, `/privacy` and `/refunds`; the first and the last also say that nothing is shipped. Owner: review the text before you send it to Razorpay.
 3. Owner: in Razorpay, open **Account & Settings**, **International payments**, and activate International Cards.
 4. Check that Razorpay accepts a plan in USD, GBP and EUR. Then set `ORBIT_RAZORPAY_INTERNATIONAL` to `on` on the live Worker, and on the test Worker once test mode accepts them.
 

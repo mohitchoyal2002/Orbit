@@ -22,7 +22,7 @@ const details = {
     { name: "Enquiry inbox", text: "Leads from your website and the ones you add, in one list.", Icon: Inbox },
     { name: "Follow-ups", text: "See which follow-ups are due and which new leads still need a reply.", Icon: CalendarClock },
     { name: "AI tracking", text: "See which pages visitors open, once they allow tracking.", Icon: Activity },
-    { name: "WhatsApp marketing", text: `Chat, create templates and send up to ${OFFERS_PER_MONTH.toLocaleString("en-IN")} offers a month from your own number. Meta’s message charges are separate.`, Icon: MessageCircle },
+    { name: "WhatsApp marketing", text: `Chat, create templates and send up to ${OFFERS_PER_MONTH.toLocaleString("en")} offers a month from your own number. Meta’s message charges are separate.`, Icon: MessageCircle },
   ] },
   premium: { text: "Add AI calling to everything in Basic.", features: [
     { name: "Everything in Basic", text: "The enquiry inbox, follow-ups, AI tracking and WhatsApp marketing.", Icon: Layers },
@@ -49,6 +49,7 @@ export default function SubscriptionView({ navigation, workspace, owner, subscri
   const { state, plan, currency, payable, method, paidUntil, open, canCancel, payments } = subscription;
   const current = plans.find(item => item.id === plan), managed = !!current && state !== "failed", settling = state === "active" && !paidUntil;
   const until = paidUntil ? day.format(paidUntil) : "", autopayName = method === "upi" ? "UPI Autopay" : method === "card" ? "Automatic card payment" : "Automatic payment";
+  const site = navigation.websiteHref.replace(/\/$/, "");
   const price = current ? money(current.prices[currency], currency) : "";
   const retries = `again once a day, up to ${AUTOPAY_RETRIES} times, and then the subscription is cancelled.`;
 
@@ -151,7 +152,7 @@ export default function SubscriptionView({ navigation, workspace, owner, subscri
                 <button type="button" className="button button-primary" disabled={!!busy || open} onClick={() => void subscribe(id, name)}>
                   {busy === "opening" ? "Opening payment…" : busy === "paying" ? "Waiting for payment…" : busy === "confirming" ? "Payment received. Opening your workspace…" : `Subscribe to ${name}`}
                 </button>
-                <p className="sub-terms">{money(prices[currency], currency)} {currency === "INR" ? "by UPI or card now. The same UPI app or card" : `by card now, charged in ${currencyNames[currency]}. The card`} then pays it every month on its own, until you cancel.</p>
+                <p className="sub-terms">{money(prices[currency], currency)} {currency === "INR" ? "by UPI or card now. The same UPI app or card" : `by card now, charged in ${currencyNames[currency]}. The card`} then pays it every month on its own, until you cancel. By subscribing, you agree to the <a href={`${site}/terms`} target="_blank" rel="noopener">terms</a> and the <a href={`${site}/refunds`} target="_blank" rel="noopener">refund policy</a>.</p>
                 <p className="sub-note" role="status">{note}</p>
               </>}
           </div>

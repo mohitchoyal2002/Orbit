@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { visitorCurrency } from "@/lib/operations-access";
 import { siteSurface } from "@/lib/site-surface";
 import { SITE_ORIGINS } from "@/lib/site-domains";
 import type { ClientParam } from "@/lib/workspace-page";
@@ -21,5 +22,5 @@ export default async function Home({searchParams}:{searchParams:Promise<{client?
   const { surface, navigation } = await siteSurface();
   if (surface === "admin") return <StudioWorkspace returnTo="/" />;
   if (surface === "client") return <ClientWorkspace returnTo="/" client={(await searchParams).client} />;
-  return <Marketing navigation={navigation} />;
+  return <Marketing navigation={navigation} currency={await visitorCurrency()} />;
 }

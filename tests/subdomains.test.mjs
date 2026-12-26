@@ -82,6 +82,12 @@ test('marketing lives on www and the apex preserves campaign parameters when red
   assert.match(html, /id="hero-title"/);
   assert.match(html, /href="https:\/\/app\.orbitflow\.work"/);
   assert.match(html, /rel="canonical"[^>]*www\.orbitflow\.work/);
+  for (const path of ['/privacy', '/terms', '/refunds']) {
+    for (const host of ['orbitflow.work', 'app.orbitflow.work']) {
+      assert.equal((await request(host, path)).headers.get('location'), 'https://www.orbitflow.work' + path);
+    }
+    assert.match(await (await request('www.orbitflow.work', '/sitemap.xml')).text(), new RegExp(`<loc>https://www.orbitflow.work${path}</loc>`));
+  }
 });
 
 test('both workspace roots require sign-in with a relative return to their own root', async () => {
@@ -226,6 +232,15 @@ test('prices follow the country that Cloudflare reports, not what the visitor cl
     assert.equal(/Payment opens soon/.test(html), country !== 'IN');
   }
   assert.match(await read('', { 'x-orbit-country': 'US' }), /₹2,999/);
+});
+
+test('the public page shows prices in the visitor’s currency', async () => {
+  for (const [country, basic, premium, currency] of [['US', '$49', '$99', 'US dollars'], ['AU', '$49', '$99', 'US dollars'], ['GB', '£39', '£79', 'British pounds'], ['DE', '€45', '€89', 'euros'], ['IN', '₹2,999', '₹5,999', 'Indian rupees']]) {
+    const visit = new Request('https://www.orbitflow.work/', { headers: { accept: 'text/html' } });
+    Object.defineProperty(visit, 'cf', { value: { country } });
+    const html = await (await worker.fetch(visit, env, ctx)).text();
+    for (const text of [`<strong>${basic}</strong>`, `<strong>${premium}</strong>`, currency]) assert.ok(html.includes(text), `${country}: ${text}`);
+  }
 });
 
 test('every client page links to the subscription page', async () => {
