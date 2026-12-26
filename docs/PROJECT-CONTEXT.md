@@ -39,17 +39,17 @@ The near-term business goal is to present a credible, working coaching-institute
 | `orbitflow.work` | Redirect/entry point for the marketing website |
 | `admin.orbitflow.work` | Owner-only administration, inbox, tracking and client controls |
 | `app.orbitflow.work` | Client workspace/dashboard |
-| `orbit-automation-studio.mohitchoyal2002.chatgpt.site` | Canonical Sites deployment origin |
+| `orbit-automation-studio.mohitchoyal2002.chatgpt.site` | Old ChatGPT Site, kept only for its old data |
 
 The domain, subdomains and SSL were configured and reported active. Preserve existing DNS and email records when changing website DNS.
 
 ## 3. Repository and deployment
 
 - GitHub repository: `mohitchoyal2002/Orbit`
-- Sites project ID is stored in `.openai/hosting.json` and must be reused; never create a replacement Site for this checkout.
-- Sites source and GitHub are separate remotes. A push to the Sites source remote does not automatically update GitHub, and a GitHub push does not automatically create a Sites release unless an explicit publishing workflow is configured.
-- Production runs as a Vinext/Cloudflare Worker deployment with a Sites-managed D1 binding named `DB`.
-- Additive Drizzle migrations are applied through the Sites release flow. Never rewrite an already-published migration.
+- The live and test sites run in the owner's Cloudflare account; see `docs/cloudflare.md`. The old Site's ID is in `.openai/hosting.json`; never create a replacement Site.
+- A GitHub push does not deploy until the GitHub deploy job is turned on.
+- Production runs as a Vinext/Cloudflare Worker deployment with a D1 binding named `DB`.
+- Additive Drizzle migrations are applied by `npm run deploy:cloudflare`. Never rewrite an already-published migration.
 
 ### Primary commands
 
@@ -61,7 +61,7 @@ npm run lint
 npm run db:generate
 ```
 
-The repository includes a GitHub Actions workflow at `.github/workflows/voice-runner.yml` for the AI-calling queue. It requires the repository Actions secret `ORBIT_RUNNER_TOKEN` and calls the production voice runner every five minutes. Scheduled GitHub jobs are best-effort, not a hard timing SLA.
+A Cloudflare cron runs the AI-calling queue and the other background work every five minutes (`runAll` in `lib/runner.ts`).
 
 ## 4. Technology
 
@@ -338,7 +338,7 @@ Core rules:
 
 ## 14. Runtime configuration names
 
-Values live in Sites environment settings or GitHub Actions secrets, not in source control.
+Values live in Cloudflare Worker secrets, not in source control.
 
 | Name | Purpose |
 | --- | --- |
@@ -370,8 +370,7 @@ Before publishing functional changes:
 4. Test mobile and desktop layouts for user-facing UI changes.
 5. Verify custom-domain routing and private-page no-index behavior.
 6. For provider changes, use isolated transports first; only perform real sends/calls to explicitly authorized test recipients.
-7. Inspect the saved Sites version and terminal deployment status.
-8. Push the exact reviewed source state to both the Sites source remote and GitHub when both are intended to remain in sync.
+7. Deploy the test site first, then the live site, and check both.
 
 ## 16. Recommended next work
 

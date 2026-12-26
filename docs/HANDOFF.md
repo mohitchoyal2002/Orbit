@@ -1,6 +1,6 @@
 # OrbitFlow handoff
 
-Last updated: 25 December 2026
+Last updated: 26 December 2026
 
 Read this first if you are new to the project, whether you are a person or an AI agent. It says where the work stands, what the owner decided, what comes next and what usually goes wrong. The details live in the files below, so they are not repeated here.
 
@@ -10,7 +10,7 @@ Read this first if you are new to the project, whether you are a person or an AI
 | `docs/PROJECT-CONTEXT.md` | Product background, brand, hosts, sign-in, privacy and AI calling history (written in September) |
 | `docs/whatsapp.md` | Client WhatsApp: Meta setup, rules, limits and costs |
 | `docs/billing.md` | Subscriptions, UPI Autopay, retries, invoices, the lock and going live |
-| `docs/cloudflare.md` | Moving from ChatGPT Sites to the owner's Cloudflare account, step by step |
+| `docs/cloudflare.md` | The live and test sites on Cloudflare, the domain, and what is left of the move |
 | `docs/CLIENT-OPERATIONS.md` | Leads, follow-ups and admin dashboard |
 | `docs/DESIGN-MOTION.md` | Look, layout and motion rules |
 | `docs/ai-calling.md`, `docs/hybrid-calling.md` | AI calling and the separate `voice-gateway/` service |
@@ -38,9 +38,9 @@ OrbitFlow helps service businesses in India follow up on their enquiries. The ow
 
 ## Where things stand
 
-The live site runs on ChatGPT Sites. The owner chose to move it to their own Cloudflare account; the code is ready and nothing is deployed there yet.
+The live site runs in the owner's own Cloudflare account since 26 December 2026, next to a separate test site. Both started with empty databases, because the owner does not want the old data copied. The old ChatGPT Site still exists without its domains. See `docs/cloudflare.md`.
 
-The last checked live version was commit `8163cea`, with the tab removal and billing. The lock switch is pushed as `f0b1545`. The owner chose to run it with Razorpay **test** keys for now, so no real money is charged and any client can subscribe without paying. Do not run `git checkout`, `git clean`, `git stash` or `git reset` on uncommitted work.
+The owner chose to run it with Razorpay **test** keys for now, so no real money is charged and any client can subscribe without paying. Do not run `git checkout`, `git clean`, `git stash` or `git reset` on uncommitted work.
 
 | Area | State |
 | --- | --- |
@@ -52,7 +52,7 @@ The last checked live version was commit `8163cea`, with the tab removal and bil
 | Subscriptions with UPI Autopay, invoices and admin totals | Live with Razorpay test keys. Subscribing and cancelling work there. **No real payment yet.** The owner turns the client lock on or off on the admin dashboard |
 | AI calling | Older work with an unsolved delivery problem. See "AI calling" in `docs/PROJECT-CONTEXT.md` |
 
-Commit `d938b14` renumbered the migrations: `0008_flippant_mindworm` came first on the live database, so the workspace and WhatsApp migrations are now `0009` to `0013`. Billing added `0014_subscriptions`, and the lock switch adds `0015_platform_settings`.
+Commit `d938b14` renumbered the migrations: `0008_flippant_mindworm` came first on the live database, so the workspace and WhatsApp migrations are now `0009` to `0013`. Billing added `0014_subscriptions`, and the lock switch added `0015_platform_settings`.
 
 ## What the owner decided
 
@@ -87,17 +87,17 @@ Commit `d938b14` renumbered the migrations: `0008_flippant_mindworm` came first 
 
 | # | Task | Who | Waiting for |
 | --- | --- | --- | --- |
-| 1 | Set `ORBIT_RAZORPAY_WEBHOOK_SECRET` in Sites. The live webhook answered 503 on 25 December because it was missing | Owner | Value is in the local `.env` |
+| 1 | Razorpay webhook secret | Agent | Done on Cloudflare: a signed event answers 200 |
 | 2 | Create the Meta app, verify the business, pass App Review | Owner | Steps in `docs/whatsapp.md` |
 | 3 | Set the five `ORBIT_META_*` values and test with a real number | Owner and agent | Task 2 |
 | 4 | Create the Razorpay account | Owner | Done. Test keys go only in the local `.env` |
-| 5 | Publish the lock switch with migration `0015` on Sites, together with the Google-only sign-in and the export | Owner | Commit of the Cloudflare work |
+| 5 | Publish the lock switch | Agent | Done |
 | 6 | Replace the test keys with live keys, then try one live payment. Webhooks exist in both Razorpay modes with the same secret | Owner and agent | Task 5. Steps are in `docs/billing.md` |
-| 7 | Schedule every background task | Agent | Approved. Built as a Cloudflare cron, which starts with task 8 |
-| 8 | Move to Cloudflare | Owner and agent | Steps in `docs/cloudflare.md` |
+| 7 | Schedule every background task | Agent | Done as a Cloudflare cron |
+| 8 | Finish the Cloudflare move: clients, new keys, GitHub deploy | Owner and agent | "Still to do" in `docs/cloudflare.md` |
 | 9 | Apply to become a Solution Partner, then share the credit line with clients | Owner, then agent | Meta's approval |
 
-About task 7: on Sites, the GitHub workflow calls only `/api/voice/runner`, so queued follow-ups, alert emails and recurring reports can wait there. On Cloudflare, `runAll` in `lib/runner.ts` runs everything. Work that was due over 24 hours ago is held as `waited_too_long` instead of being sent, and the owner can retry it. Client campaigns also move forward on every successful request to `/api/whatsapp` and every Meta webhook.
+About task 7: `runAll` in `lib/runner.ts` runs everything. Work that was due over 24 hours ago is held as `waited_too_long` instead of being sent, and the owner can retry it. Client campaigns also move forward on every successful request to `/api/whatsapp` and every Meta webhook.
 
 **Questions the owner has not answered**
 - Should the workflow controls (on or off, retry, "Process due runs") move to the admin dashboard?

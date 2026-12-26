@@ -1,64 +1,64 @@
-# Moving OrbitFlow to Cloudflare
+# OrbitFlow on Cloudflare
 
-The owner decided on 25 December 2026 to move the site from ChatGPT Sites to their own Cloudflare account. The live site stays on Sites until step 4. Nothing here has been deployed yet.
+The live site moved from ChatGPT Sites to the owner's own Cloudflare account on 26 December 2026. It **started with an empty database**: the old clients, leads, invoices and opt-outs were not copied (owner's decision).
 
-## What is different on Cloudflare
+There are two sites on Cloudflare, each with its own Worker, database and secrets:
+
+| | Test site | Live site |
+| --- | --- | --- |
+| Worker and database | `orbitflow` | `orbitflow-live` |
+| Settings in `cloudflare/wrangler.jsonc` | Top level | `env.live` |
+| Address | <https://orbitflow.orbitflow-work.workers.dev> | `www`, `app`, `admin` and the bare `orbitflow.work` |
+| Deploy | `npm run deploy:cloudflare` | `npm run deploy:cloudflare -- live` |
+| Wrangler commands | `--env ""` | `--env live` |
+
+Both use Razorpay test keys and the five-minute schedule. The account is on Workers Paid.
+
+## What changed from ChatGPT Sites
 
 | Part | On ChatGPT Sites | On Cloudflare |
 | --- | --- | --- |
 | Settings | `.openai/hosting.json` and `vite.config.ts` | `cloudflare/wrangler.jsonc` |
-| Publishing | From ChatGPT | `npm run deploy:cloudflare`, or GitHub once it is turned on |
+| Publishing | From ChatGPT | `npm run deploy:cloudflare -- live`, or GitHub once it is turned on |
 | Migrations | Applied while publishing | Applied by the same command, before the new code goes live |
-| Every five minutes | `.github/workflows/voice-runner.yml` runs only the calling queue | A cron in `cloudflare/wrangler.jsonc` runs calls, follow-ups, alert emails, monthly reports, campaigns and cleanup (`runAll` in `lib/runner.ts`) |
-| Secrets | Sites settings | `npx wrangler secret put NAME --config cloudflare/wrangler.jsonc` |
+| Every five minutes | A GitHub workflow ran only the calling queue (removed) | A cron in `cloudflare/wrangler.jsonc` runs calls, follow-ups, alert emails, monthly reports, campaigns and cleanup (`runAll` in `lib/runner.ts`) |
+| Secrets | Sites settings | `npx wrangler secret put NAME --config cloudflare/wrangler.jsonc --env live` |
 
 `npm run dev` and a normal `npm run build` do not read `cloudflare/wrangler.jsonc`. Only `ORBIT_HOST=cloudflare`, which the deploy script sets, does.
 
-## Rules during the move
+## Rules
 
-- **Never run two senders.** The test site holds a copy of real leads. Until step 4, keep `crons` empty and leave out the calling, WhatsApp and email values: `ORBIT_SARVAM_VOICE_KEY`, `ORBIT_VOICE_CONNECTORS_JSON`, `ORBIT_PRIDE_VOICE_CONNECTOR_JSON`, `ORBIT_HYBRID_VOICE_*`, `ORBIT_CONNECTORS_JSON`, `ORBIT_COACHING_CONNECTORS_JSON`, `ORBIT_META_*` and `ORBIT_RESEND_KEY`. Otherwise both sites can call or message the same person.
-- **An export holds customer data.** Keep it outside the repository and delete it after the move.
 - Never put keys in `cloudflare/wrangler.jsonc`. The database ID in it is not a secret.
+- **Keep the old Site for now.** It holds the only copy of the old data, including people who asked not to be contacted. Check it before importing an old contact list into the new site.
+- `/api/admin/export` gives the owner every row as SQL, except sign-in sessions and rate limits. The file holds customer data: keep it outside the repository and delete it after use. To restore it into an empty database, use `npx wrangler d1 execute orbitflow-live --remote --config cloudflare/wrangler.jsonc --env live --file FILE.sql`.
+- Keep the Workers Paid plan. Pages use 20 to 110 ms of CPU for each request (measured on 25 December 2026), and the Free plan allows 10 ms.
+- Keep the test site as it is (owner's decision). Never give both sites the same database.
 
-## Steps
+## Domain and email
 
-### 1. Publish this version on Sites
+`orbitflow.work` is registered at GoDaddy, but its DNS is managed in Cloudflare (`kobe.ns.cloudflare.com` and `mary.ns.cloudflare.com`). Changes made in GoDaddy's DNS page have no effect. "Always Use HTTPS" is on.
 
-The export and the Google-only sign-in must be live there first. A member who joined with ChatGPT is locked out from then on: add the same email again in "Access & setup", and they can sign in with Google.
+- The four website names are Worker custom domains, listed as `routes` in `env.live`. Wrangler manages their records.
+- Mailbox at GoDaddy: two `MX` records, the SPF `TXT`, `_dmarc`, `secureserver1._domainkey`, `secureserver2._domainkey`, `email` and `_autodiscover._tcp`. Never delete these.
+- Email sent by the app through Resend: `send` (`MX` and `TXT`) and `resend._domainkey`. Never delete these.
+- The `_cf-custom-hostname` and `_openai-site-verification` records belonged to ChatGPT Sites and do nothing now.
 
-### 2. Create the test site
+The Google client "OrbitFlow Local Development" accepts sign-in from `localhost:5173`, the test site and the three live names. ChatGPT Sites used the other client, "Orbit flow". On the test site, the admin dashboard is at `/studio` and the client workspace at `/portal`.
 
-1. `npx wrangler login`, then `npx wrangler d1 create orbitflow`. Put the ID in `cloudflare/wrangler.jsonc`.
-2. `npm run deploy:cloudflare`. It prints the test address, `https://orbitflow.ACCOUNT.workers.dev`.
-3. Set the secrets: `ORBIT_ADMIN_EMAIL`, `ORBIT_RATE_LIMIT_SALT`, `ORBIT_GOOGLE_CLIENT_ID`, `ORBIT_GOOGLE_CLIENT_SECRET`, the three `ORBIT_RAZORPAY_*` test values and `ORBIT_TEST_ORIGIN` with the test address.
-4. In the Google client, add `https://orbitflow.ACCOUNT.workers.dev/api/auth/google/callback` as a redirect URI.
+## Still to do
 
-On the test address, the admin dashboard is at `/studio` and the client workspace at `/portal`.
+### 1. Set up the clients again
 
-### 3. Copy the data and check
+Create the workspaces and members again. Their IDs, intake keys and widget codes are new, so replace them on client websites. AI calling needs `ORBIT_SARVAM_VOICE_KEY` and a new connector for each workspace ID.
 
-1. As the owner, open `https://admin.orbitflow.work/api/admin/export`. It downloads one SQL file with every row except sign-in sessions and rate limits. The last line must be `-- complete`.
-2. Import it into the new database before anyone uses it: `npx wrangler d1 execute orbitflow --remote --config cloudflare/wrangler.jsonc --file FILE.sql`. If a row already exists, the import stops. Start again with an empty database.
-3. Open `/api/admin/export` on the test address and compare the two files with `diff`. They must match, except for rows that changed on the live site in between.
-4. Check sign-in, the dashboard, one client workspace, an invoice PDF and an enquiry form.
+### 2. Change the keys
 
-### 4. Move the domains
+The owner pasted the keys into a chat on 25 December. Replace the Resend, Google, Gemini, Sarvam and Razorpay keys, and the Razorpay webhook secret, before real payments start.
 
-1. Add `orbitflow.work` to Cloudflare and compare every DNS record with GoDaddy before changing anything. **Email runs on GoDaddy**: `MX` (`smtp.secureserver.net`, `mailstore1.secureserver.net`), the SPF `TXT` record, `_dmarc` and any DKIM or autodiscover records must be there, or email stops.
-2. In GoDaddy, turn DNSSEC off if it is on. Then change the nameservers to the two Cloudflare gives.
-3. Import a fresh export into an empty database, as in step 3, at a quiet time.
-4. Set the remaining secrets and delete `ORBIT_TEST_ORIGIN`. `ORBIT_META_TOKEN_KEY` and `ORBIT_RUNNER_TOKEN` must be the same values as on Sites.
-5. Remove the old `www`, `app`, `admin` and root records that point to Sites, and add all four names as custom domains of the Worker. The site is unavailable for a short time here.
-6. Set `workers_dev` to `false` and `crons` to `["*/5 * * * *"]`, delete `.github/workflows/voice-runner.yml`, and deploy.
-7. Take one more export from the old `chatgpt.site` address and look for enquiries that arrived there during the change.
-8. Check a signed Razorpay webhook, sign-in on all three sites, and email in both directions.
-
-If something fails, point the four names back to Sites. Data saved on Cloudflare in the meantime has to be copied back by hand.
-
-### 5. Deploy from GitHub
+### 3. Deploy from GitHub
 
 In the GitHub repository, add the secrets `CLOUDFLARE_API_TOKEN` (permissions: Workers Scripts edit, D1 edit) and `CLOUDFLARE_ACCOUNT_ID`, and set the variable `CLOUDFLARE_DEPLOY` to `on`. Every push to `main` then deploys after all tests pass. To stop, change the variable.
 
-### 6. Clean up after a few quiet days
+### 4. Clean up after a few quiet days
 
-Close the old Site, delete the exports, and remove what only Sites needed: `.openai/`, `build/sites-vite-plugin.ts`, the release artifact in `production-ci.yml`, the old address in `lib/google-auth.ts`, and `docs/SUBDOMAINS.md`.
+Once the owner is sure the old data is not needed, close the old Site. Then remove what only Sites needed: `.openai/`, `build/sites-vite-plugin.ts`, the release artifact in `production-ci.yml`, the old address in `lib/google-auth.ts`, and `docs/SUBDOMAINS.md`.

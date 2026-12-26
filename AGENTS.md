@@ -1,6 +1,6 @@
 # Repository Guidelines
 
-OrbitFlow is a Next.js 16 App Router app built with Vinext/Vite (not `next dev` or `next build`) for Cloudflare Workers, hosted on Sites. Start with `docs/HANDOFF.md` for the current state, decisions and next steps. Read `docs/PROJECT-CONTEXT.md` for product rules and `docs/` for feature details. Where docs and code disagree, trust the code, except that the security and consent rules in the docs are mandatory.
+OrbitFlow is a Next.js 16 App Router app built with Vinext/Vite (not `next dev` or `next build`) for Cloudflare Workers, hosted in the owner's Cloudflare account. Start with `docs/HANDOFF.md` for the current state, decisions and next steps. Read `docs/PROJECT-CONTEXT.md` for product rules and `docs/` for feature details. Where docs and code disagree, trust the code, except that the security and consent rules in the docs are mandatory.
 
 ## Commands
 
@@ -34,7 +34,7 @@ OrbitFlow is a Next.js 16 App Router app built with Vinext/Vite (not `next dev` 
 - Migrations are additive. Never edit one that has been published. Commit the SQL, snapshot and `drizzle/meta/_journal.json` together.
 - No npm script applies migrations to the local D1 database in `.wrangler/state`.
 - Google is the only sign-in. Never trust `oai-authenticated-*` or any other identity header: outside ChatGPT Sites, anyone can send them. Local sign-in needs Google OAuth credentials and exactly `http://localhost:5173`. In tests, use `signedIn` from `tests/google-session.mjs`.
-- Keep the `project_id` in `.openai/hosting.json`; never create a replacement Site. Pushing to GitHub does not deploy. The move to Cloudflare is in progress; read `docs/cloudflare.md` before changing `cloudflare/wrangler.jsonc` or deploying.
+- Keep the `project_id` in `.openai/hosting.json`; never create a replacement Site. Pushing to GitHub does not deploy. The live site and the test site have separate Workers, databases and secrets; read `docs/cloudflare.md` before changing `cloudflare/wrangler.jsonc` or deploying.
 - Analytics, WhatsApp and AI-call consent are separate; never infer one from another. Never automatically retry a `needs_review` call or message, because it may already have been delivered.
 - The client menu has only Enquiry inbox, WhatsApp, AI tracking and AI calling, each shown when it is on for the workspace. The owner removed Admissions, Team, Operations (`/portal/advanced`) and CSV campaigns; never bring them back, even when merging older work, unless the owner asks.
 - Do not invent clients, prices, results or guarantees in public copy. Label simulated examples.

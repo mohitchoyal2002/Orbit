@@ -55,9 +55,9 @@ For a client explicitly hosted under OrbitFlow's own Sarvam account, replace `ap
 
 ## Queue runner
 
-The Worker responds to a successfully stored enquiry immediately, then drains eligible call jobs with `ctx.waitUntil`. Each run dispatches at most two calls, one per available client, within a bounded background window. Busy or daily-capped clients cannot block other clients. Every successful result callback also wakes the queue. This is not a reliable timer for after-hours enquiries or retries: configure a scheduler to POST `https://www.orbitflow.work/api/voice/runner` every five minutes using `Authorization: Bearer ORBIT_RUNNER_TOKEN`. Use a random secret of at least 32 characters, saved both in Sites and in the scheduler. This endpoint processes calling only; it does not send other workflow messages.
+The Worker responds to a successfully stored enquiry immediately, then drains eligible call jobs with `ctx.waitUntil`. Each run dispatches at most two calls, one per available client, within a bounded background window. Busy or daily-capped clients cannot block other clients. Every successful result callback also wakes the queue. After-hours enquiries and retries are handled by the Cloudflare cron, which runs every five minutes (`runAll` in `lib/runner.ts`).
 
-A GitHub Actions workflow is included in `.github/workflows/voice-runner.yml`. It needs the source in a GitHub repository, Actions enabled, and the `ORBIT_RUNNER_TOKEN` repository secret. Publishing the Site's source to the Sites Git remote does **not** enable GitHub Actions. GitHub scheduled jobs can be delayed; use a dedicated scheduler when you need a timing SLA. Any trusted HTTP scheduler can call the same endpoint. Activation requires a runner heartbeat in the last 15 minutes, and the dashboard reports stale heartbeats.
+To run only the calling queue by hand, POST `https://www.orbitflow.work/api/voice/runner` with `Authorization: Bearer ORBIT_RUNNER_TOKEN`. Activation requires a runner heartbeat in the last 15 minutes, and the dashboard reports stale heartbeats.
 
 ## Intake contract
 
