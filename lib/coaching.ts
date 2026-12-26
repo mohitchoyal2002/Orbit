@@ -7,10 +7,9 @@ import { coachingCourses, courseName, DEMO_CLIENT, indiaTime, type Student, type
 import { understandWithGemini } from "./coaching-gemini";
 import { callConsentFields,validateCallConsent } from "./voice-shared";
 import { queueVoiceCall } from "./voice";
+import { phoneFrom } from "./phone";
 
-export const phoneInput=z.string().trim().transform(v=>{
-  const p=v.replace(/[\s()\-]/g,"");return /^[6-9]\d{9}$/.test(p)?`+91${p}`:p;
-}).pipe(z.string().regex(/^\+[1-9]\d{7,14}$/, "Use a 10-digit Indian number or an international number starting with +."));
+export const phoneInput=phoneFrom("IN");
 export const coachingLeadInput=z.object({
   name:z.string().trim().min(2).max(100),phone:phoneInput,
   email:z.union([z.string().trim().email().max(254),z.literal("")]).default(""),

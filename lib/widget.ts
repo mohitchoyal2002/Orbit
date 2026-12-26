@@ -2,20 +2,21 @@ import { z } from "zod";
 import { database, runtimeConfig } from "@/db/connection";
 import { hashValue, readBoundedJson } from "@/lib/enquiries";
 import { HttpError } from "@/lib/operations-access";
-import { phoneInput } from "@/lib/coaching";
-import { ANALYTICS_NOTICE, CONTACT_NOTICE, WHATSAPP_NOTICE, WHATSAPP_NOTICE_VERSION, WHATSAPP_UPDATES_NOTICE, WIDGET_CONSENT_VERSION, widgetCourseIds, type WidgetSite, type WidgetCourse } from "./widget-shared";
+import { dialCode, phoneFrom } from "@/lib/phone";
+import { COUNTRY_HEADER } from "@/lib/site-domains";
+import { ANALYTICS_NOTICE, CONTACT_NOTICE, WHATSAPP_NOTICE, WHATSAPP_NOTICE_VERSION, WHATSAPP_UPDATES_NOTICE, WIDGET_CONSENT_VERSION, type WidgetSite, type WidgetCourse } from "./widget-shared";
 import { CALL_NOTICE } from "./voice-shared";
 import { getVoiceSettings,queueVoiceCall } from "./voice";
 
 const DAY = 86400000;
 const uuid = z.string().uuid();
-const slug = z.string().max(64).regex(/^[a-z][a-z0-9_-]*$/).refine(s=>!/[0-9]{6}/.test(s));
+export const slug = z.string().max(64).regex(/^[a-z][a-z0-9_-]*$/).refine(s=>!/[0-9]{6}/.test(s));
 const properties = {
   page_view: z.object({}).strict(),
   scroll: z.object({percent:z.union([z.literal(25),z.literal(50),z.literal(75),z.literal(100)])}).strict(),
   active_time: z.object({seconds:z.number().int().min(1).max(15)}).strict(),
   cta_click: z.object({action:slug}).strict(),
-  course_view: z.object({course:z.enum(widgetCourseIds)}).strict(),
+  course_view: z.object({course:slug}).strict(),
   form_start: z.object({form:slug}).strict(),
   form_submit: z.object({form:slug}).strict(),
   widget_open: z.object({}).strict(),
@@ -34,9 +35,9 @@ const eventSchema=z.object({id:uuid,type:z.enum(Object.keys(properties) as [keyo
 const attributionSchema=z.object({source:z.string().max(120).optional(),medium:z.string().max(120).optional(),campaign:z.string().max(120).optional(),referrer:z.string().max(253).optional()}).strict();
 const consentSchema=z.object({action:z.literal("consent"),version:z.literal(WIDGET_CONSENT_VERSION),analytics:z.literal(true),visitorKey:uuid,sessionId:uuid,attribution:attributionSchema,device:z.enum(["mobile","tablet","desktop"])}).strict();
 const eventsSchema=z.object({action:z.literal("events"),token:z.string().max(1800),events:z.array(eventSchema).min(1).max(20)}).strict();
-const leadSchema=z.object({action:z.literal("lead"),requestId:uuid,name:z.string().trim().min(2).max(100),phone:phoneInput,email:z.union([z.string().trim().email().max(254),z.literal("")]).default(""),course:z.enum(widgetCourseIds),contactConsent:z.literal(true),whatsappConsent:z.boolean(),whatsappVersion:z.number().int().optional(),callConsent:z.boolean().default(false),version:z.literal(WIDGET_CONSENT_VERSION),token:z.string().max(1800).optional(),startedAt:z.number().int().positive(),website:z.string().max(200).default("")}).strict();
+const leadSchema=(country:string|null)=>z.object({action:z.literal("lead"),requestId:uuid,name:z.string().trim().min(2).max(100),phone:phoneFrom(country),email:z.union([z.string().trim().email().max(254),z.literal("")]).default(""),course:slug,contactConsent:z.literal(true),whatsappConsent:z.boolean(),whatsappVersion:z.number().int().optional(),callConsent:z.boolean().default(false),version:z.literal(WIDGET_CONSENT_VERSION),token:z.string().max(1800).optional(),startedAt:z.number().int().positive(),website:z.string().max(200).default("")}).strict();
 const revokeSchema=z.object({action:z.literal("revoke"),visitorKey:uuid}).strict();
-const publicSchema=z.discriminatedUnion("action",[consentSchema,eventsSchema,leadSchema,revokeSchema]);
+const publicSchema=(country:string|null)=>z.discriminatedUnion("action",[consentSchema,eventsSchema,leadSchema(country),revokeSchema]);
 type Claims={site:string;origin:string;visitor:string;session:string;expires:number};
 
 export async function siteById(id:string,active=true):Promise<WidgetSite> {
@@ -105,6 +106,7 @@ export async function revokeVisitor(site:WidgetSite,visitor:string) {
 }
 export async function handleWidget(request:Request,id:string) {
   let origin:string|null=null;
+  const country=request.headers.get(COUNTRY_HEADER);
   const respond=(data:unknown,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store","X-Robots-Tag":"noindex, nofollow","Vary":"Origin",...(origin?{"Access-Control-Allow-Origin":origin}:{}),...(status===429?{"Retry-After":"60"}:{})}});
   try{
     const site=await siteById(id,false);origin=publicOrigin(request,site);
@@ -112,10 +114,10 @@ export async function handleWidget(request:Request,id:string) {
     if(request.method==="GET"){
       if(!site.enabled)throw new HttpError(404,"Widget unavailable.");
       const voice=await getVoiceSettings(site.client_id);
-      return respond({id:site.id,name:site.name,privacyUrl:site.privacy_url,courses:JSON.parse(site.courses),color:site.color,retentionDays:site.retention_days,version:WIDGET_CONSENT_VERSION,analyticsEnabled:!!site.tracking_enabled,analyticsNotice:ANALYTICS_NOTICE,contactNotice:CONTACT_NOTICE,whatsappNotice:WHATSAPP_NOTICE,whatsappVersion:WHATSAPP_NOTICE_VERSION,callingEnabled:!!voice.admin_enabled&&(!!voice.test_mode||!!voice.client_enabled),callingTestMode:!!voice.test_mode,callNotice:CALL_NOTICE});
+      return respond({id:site.id,name:site.name,privacyUrl:site.privacy_url,courses:JSON.parse(site.courses),color:site.color,dialCode:dialCode(country),retentionDays:site.retention_days,version:WIDGET_CONSENT_VERSION,analyticsEnabled:!!site.tracking_enabled,analyticsNotice:ANALYTICS_NOTICE,contactNotice:CONTACT_NOTICE,whatsappNotice:WHATSAPP_NOTICE,whatsappVersion:WHATSAPP_NOTICE_VERSION,callingEnabled:!!voice.admin_enabled&&(!!voice.test_mode||!!voice.client_enabled),callingTestMode:!!voice.test_mode,callNotice:CALL_NOTICE});
     }
     let raw:unknown;try{raw=await readBoundedJson(request,28000);}catch{throw new HttpError(400,"Invalid or oversized request.");}
-    const parsed=publicSchema.safeParse(raw);if(!parsed.success)throw new HttpError(400,"Check the form and consent fields.");
+    const parsed=publicSchema(country).safeParse(raw);if(!parsed.success)throw new HttpError(400,parsed.error.issues.find(issue=>issue.path[0]==="phone")?.message||"Check the form and consent fields.");
     const data=parsed.data,db=database(),now=Date.now();
     if(!site.enabled&&data.action!=="revoke")throw new HttpError(404,"Widget unavailable.");
     if (!site.tracking_enabled && (data.action==="consent" || data.action==="events")) {
@@ -126,7 +128,7 @@ export async function handleWidget(request:Request,id:string) {
       await revokeVisitor(site,await visitorId(site.id,data.visitorKey));return respond({ok:true});
     }
     if(data.action==="consent"){
-      if(request.headers.get("sec-gpc")==="1")throw new HttpError(403,"Your browser has requested privacy. Enquiries still work without analytics.");
+      if(request.headers.get("sec-gpc")==="1")throw new HttpError(403,"Your browser has requested privacy. You can still send a request without analytics.");
       const visitor=await visitorId(site.id,data.visitorKey),session=await hashValue(`widget-session:${site.id}:${visitor}:${data.sessionId}`);
       const previous=await db.prepare("SELECT revoked_at FROM widget_visitors WHERE id=?").bind(visitor).first<{revoked_at:number|null}>();
       if(previous?.revoked_at)throw new HttpError(409,"This activity identity was withdrawn. Choose analytics again to start a new identity.");
@@ -143,7 +145,7 @@ export async function handleWidget(request:Request,id:string) {
       const events=data.events.map(e=>{
         const p=properties[e.type].safeParse(e.properties);
         if(!p.success||e.at<Math.max(session!.started_at-1000,now-DAY)||e.at>now+60000)throw new HttpError(400,"Invalid activity event.");
-        if(e.type==="course_view"&&!(JSON.parse(site.courses) as WidgetCourse[]).some(x=>x.id===(p.data as {course:string}).course))throw new HttpError(400,"Unknown course.");
+        if(e.type==="course_view"&&!(JSON.parse(site.courses) as WidgetCourse[]).some(x=>x.id===(p.data as {course:string}).course))throw new HttpError(400,"Unknown service.");
         return {...e,path:safePath(e.path),properties:p.data};
       }).filter(e=>e.path!=="/[private]");
       const statements=[];
@@ -153,14 +155,14 @@ export async function handleWidget(request:Request,id:string) {
       const saved=await db.batch(statements);
       return respond({ok:true,accepted:saved.slice(0,events.length).reduce((n,r)=>n+r.results.length,0)});
     }
-    if(data.website||now-data.startedAt<1200||now-data.startedAt>DAY)throw new HttpError(400,"Please complete the enquiry form and try again.");
+    if(data.website||now-data.startedAt<1200||now-data.startedAt>DAY)throw new HttpError(400,"Please complete the form and try again.");
     const course=(JSON.parse(site.courses) as WidgetCourse[]).find(c=>c.id===data.course);
-    if(!course)throw new HttpError(400,"Choose an available course.");
+    if(!course)throw new HttpError(400,"Choose one of the listed services.");
     const c=data.token&&site.tracking_enabled?await verify(data.token,site,origin):null;
     const submissionId=await hashValue(`widget-submission:${site.id}:${data.requestId}`);
     const payloadHash=await hashValue(JSON.stringify([data.name,data.phone,data.email.toLowerCase(),data.course,data.whatsappConsent,...(data.callConsent?[true]:[])]));
     const existing=await db.prepare("SELECT payload_hash,lead_id FROM widget_submissions WHERE id=? AND site_id=?").bind(submissionId,site.id).first<{payload_hash:string;lead_id:string}>();
-    if(existing){if(existing.payload_hash!==payloadHash)throw new HttpError(409,"This enquiry was already submitted. Open a new enquiry to change your details.");await queueVoiceCall(site.client_id,existing.lead_id);return respond({ok:true,reference:data.requestId});}
+    if(existing){if(existing.payload_hash!==payloadHash)throw new HttpError(409,"This request was already sent. Start a new one to change your details.");await queueVoiceCall(site.client_id,existing.lead_id);return respond({ok:true,reference:data.requestId});}
     const lead=await hashValue(`coaching:${site.client_id}:${data.phone}`);
     // A page opened before the wording changed showed the earlier notice, so only that one is recorded.
     const offers=data.whatsappVersion===WHATSAPP_NOTICE_VERSION,notice=offers?WHATSAPP_NOTICE:WHATSAPP_UPDATES_NOTICE;

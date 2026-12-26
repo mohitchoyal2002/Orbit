@@ -4,12 +4,12 @@ import { database } from "@/db/connection";
 import { body, clientAccess, endpoint, HttpError, identity, ownerAccess, reply } from "@/lib/operations-access";
 import { workspaceOpenSql } from "@/lib/subscription-access";
 import { createDemo } from "@/lib/coaching";
-import { purgeExpiredWidgetData, revokeVisitor, siteById } from "@/lib/widget";
-import { ANALYTICS_NOTICE, defaultWidgetCourses, WIDGET_CONSENT_VERSION, widgetCourseIds } from "@/lib/widget-shared";
+import { purgeExpiredWidgetData, revokeVisitor, siteById, slug } from "@/lib/widget";
+import { ANALYTICS_NOTICE, defaultWidgetCourses, MAX_SERVICES, WIDGET_CONSENT_VERSION } from "@/lib/widget-shared";
 
 const uuid=z.string().uuid();
 const origin=z.string().max(250).url().refine(v=>{try{const u=new URL(v);return u.protocol==="https:"&&u.origin===v&&!u.username&&!u.password;}catch{return false;}},"Use an exact HTTPS origin, without a trailing slash or path.");
-const siteFields={name:z.string().trim().min(2).max(100),origins:z.array(origin).min(1).max(12),privacyUrl:z.string().max(500).url().refine(v=>{const u=new URL(v);return u.protocol==="https:"&&!u.username&&!u.password;},"Use an HTTPS privacy page."),courses:z.array(z.object({id:z.enum(widgetCourseIds),label:z.string().trim().min(2).max(80)}).strict()).min(1).max(7).refine(c=>new Set(c.map(x=>x.id)).size===c.length,"Each course must appear once."),color:z.string().regex(/^#[0-9a-f]{6}$/i),retentionDays:z.number().int().min(7).max(180)};
+const siteFields={name:z.string().trim().min(2).max(100),origins:z.array(origin).min(1).max(12),privacyUrl:z.string().max(500).url().refine(v=>{const u=new URL(v);return u.protocol==="https:"&&!u.username&&!u.password;},"Use an HTTPS privacy page."),courses:z.array(z.object({id:slug,label:z.string().trim().min(2,"Give each service a name of at least 2 characters.").max(80)}).strict()).min(1,"Add at least one service.").max(MAX_SERVICES).refine(c=>new Set(c.map(x=>x.id)).size===c.length&&new Set(c.map(x=>x.label.toLowerCase())).size===c.length,"Each service must appear once."),color:z.string().regex(/^#[0-9a-f]{6}$/i),retentionDays:z.number().int().min(7).max(180)};
 const actions=z.discriminatedUnion("action",[
   z.object({action:z.literal("demo")}).strict(),
   z.object({action:z.literal("create"),client:uuid,...siteFields}).strict(),

@@ -4,6 +4,7 @@ import { hashValue } from "@/lib/enquiries";
 import { HttpError, monthBounds } from "@/lib/operations-access";
 import { callConsentFields, validateCallConsent } from "./voice-shared";
 import { queueVoiceCall } from "./voice";
+import { plainPhone } from "./phone";
 
 const connectorSchema = z.object({
   hubspotToken:z.string().min(1).optional(), alertEmail:z.string().email().optional(),
@@ -20,7 +21,7 @@ export function connectionStatus(clientId: string) {
 export const leadInput = z.object({
   externalRef:z.string().min(1).max(120),name:z.string().trim().min(2).max(100),
   email:z.union([z.string().trim().email().max(254),z.literal("")]).default("").transform(v=>v.toLowerCase()),
-  phone:z.string().regex(/^(\+[1-9]\d{7,14})?$/,"Use an international phone number, such as +919876543210.").default(""),
+  phone:z.string().transform(plainPhone).pipe(z.string().regex(/^(\+[1-9]\d{7,14})?$/,"Use an international phone number, such as +14155550132.")).default(""),
   brief:z.string().trim().max(3000).default(""),
   consentEvidence:z.string().trim().max(1000).default(""),
   consentAt:z.number().int().positive().nullable().default(null),
