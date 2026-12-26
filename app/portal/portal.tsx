@@ -14,10 +14,11 @@ import { leaveIfLocked } from "@/lib/subscription";
 import NoticeToast from "@/components/notice-toast";
 import NoActiveWorkspace from "./no-active-workspace";
 import { signInPath } from "@/lib/auth-paths";
+import type { BrandedWorkspace } from "@/lib/brand";
 import type { SiteNavigation } from "@/lib/site-domains";
 import { leadStatuses, type Lead } from "@/lib/operations-shared";
 
-type Client={id:string;name:string;active:number;tracking_enabled:number;whatsapp_enabled:number;calling_enabled:number;subscribed:number};
+type Client=BrandedWorkspace&{active:number;tracking_enabled:number;whatsapp_enabled:number;calling_enabled:number;subscribed:number};
 type Directory={owner:boolean;clients:Client[];error?:string};
 type MutationResult={error?:string;ok?:boolean;intakeKey:string;clientId:string};
 type Data={client:Client;owner:boolean;role:string;leads:Lead[];page:number;hasMore:boolean;totals:{total:number;new:number;won:number;overdue:number;responded:number;average_response_minutes:number|null};members:{id:string;email:string;active:number;claimed:number}[];connections:{whatsapp:boolean}};
@@ -36,7 +37,7 @@ function summary({new:fresh,overdue}:Data["totals"]){
  return parts.length?`${parts.join(" and ")}.`:"You’re all caught up.";
 }
 
-export default function Portal({navigation,initialClient=""}:{navigation:SiteNavigation;initialClient?:string}){
+export default function Portal({navigation,initialClient="",workspaces}:{navigation:SiteNavigation;initialClient?:string;workspaces:BrandedWorkspace[]}){
  const [clients,setClients]=useState<Client[]>([]),[owner,setOwner]=useState(false),[selected,setSelected]=useState(""),[data,setData]=useState<Data|null>(null),[page,setPage]=useState(0),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState(""),[modal,setModal]=useState<"lead"|"settings"|null>(null),[lead,setLead]=useState<Lead|null>(null),[intakeKey,setIntakeKey]=useState(""),[callConsent,setCallConsent]=useState(false),[consent,setConsent]=useState(false),[responseRecorded,setResponseRecorded]=useState(false),[optOut,setOptOut]=useState(false),[leadStatus,setLeadStatus]=useState("new"),[sendConfirmed,setSendConfirmed]=useState(false);
  const [noWorkspace,setNoWorkspace]=useState(false),[loadedAt,setLoadedAt]=useState(0);
  const noticeShown=useCallback(()=>setNotice(""),[]);
@@ -83,7 +84,7 @@ export default function Portal({navigation,initialClient=""}:{navigation:SiteNav
  const workspace=clients.find(c=>c.id===selected);
  if(noWorkspace)return <NoActiveWorkspace websiteHref={navigation.websiteHref} adminHref={owner ? navigation.studioHref : undefined}/>;
  return <main className="op-page shell">
-  <WorkspaceNav active="operations" owner={owner} {...navigation} clientId={selected || undefined} tracking={!!workspace?.tracking_enabled} whatsapp={!!workspace?.whatsapp_enabled} calling={!!workspace?.calling_enabled} subscribed={!workspace||!!workspace.subscribed}/>
+  <WorkspaceNav active="operations" owner={owner} {...navigation} clientId={selected || undefined} brand={workspace ?? workspaces.find(c=>c.id===initialClient) ?? workspaces[0]} tracking={!!workspace?.tracking_enabled} whatsapp={!!workspace?.whatsapp_enabled} calling={!!workspace?.calling_enabled} subscribed={!workspace||!!workspace.subscribed}/>
   <header className="ws-header" id="workspace-content" tabIndex={-1}>
    <div>
     <h1>Enquiry inbox</h1>

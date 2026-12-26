@@ -1,13 +1,17 @@
 /* Client workspace: flat surfaces and one status language, tuned for daily work. */
 :root {
   --ws-bg: #111925; --ws-surface: #182231; --ws-raised: #223044; --ws-line: #2d3b50;
-  --ws-ink: #eef3f9; --ws-muted: #a9b7ca; --ws-accent: #ff8a5f;
+  --ws-ink: #eef3f9; --ws-muted: #a9b7ca; --ws-soft: #c6d1df;
+  --ws-nav: #0d141e; --ws-head: #141d2a; --ws-hover: #1d293a; --ws-edge: #42536b; --ws-field: #596b85;
+  /* Accent is for text and icons, fill is for buttons. A client's logo replaces the colours above and below (lib/brand.ts). */
+  --ws-accent: #ff8a5f; --ws-fill: #ff8a5f; --ws-fill-hover: #ffa582; --ws-fill-ink: #1c0f08; --ws-link: #ffb496;
+  --ws-tint: #46291d; --ws-tint-hover: #573424; --ws-tint-edge: #7d4a34; --ws-tint-ink: #ffc4a9;
   --ws-warn: #ffbd8f; --ws-radius: 14px;
 }
 .orbit-ui main:is(.op-page,.wt-page) { background: var(--ws-bg); color: var(--ws-ink); }
 
 /* Navigation */
-.orbit-ui .workspace-nav.workspace-nav { line-height: 1.6; background: #0d141e; border-color: var(--ws-line); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.orbit-ui .workspace-nav.workspace-nav { line-height: 1.6; background: var(--ws-nav); border-color: var(--ws-line); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .orbit-ui .workspace-nav .workspace-tabs { background: none; border: 0; padding: 0; }
 .orbit-ui .workspace-nav .workspace-tabs a { min-height: 44px; border-radius: 10px; color: var(--ws-muted); font-weight: 500; }
 @media(hover:hover) and (pointer:fine) { .orbit-ui .workspace-nav .workspace-tabs a:hover { background: #ffffff0a; color: var(--ws-ink); transform: none; } }
@@ -15,11 +19,17 @@
 .orbit-ui .workspace-nav .workspace-tabs a[aria-current=page] svg { color: var(--ws-accent); }
 @media(hover:hover) and (pointer:fine) { .orbit-ui .workspace-nav .workspace-links a:hover { color: #fff; } }
 
-.orbit-ui .workspace-nav .workspace-links .workspace-subscribe { justify-content: center; padding: 0 14px; border: 1px solid #7d4a34; border-radius: 10px; background: #46291d; color: #ffc4a9; font-weight: 600; }
-@media(hover:hover) and (pointer:fine) { .orbit-ui .workspace-nav .workspace-links .workspace-subscribe:hover { background: #573424; color: #fff; } }
+.orbit-ui .workspace-nav .workspace-links .workspace-subscribe { justify-content: center; padding: 0 14px; border: 1px solid var(--ws-tint-edge); border-radius: 10px; background: var(--ws-tint); color: var(--ws-tint-ink); font-weight: 600; }
+@media(hover:hover) and (pointer:fine) { .orbit-ui .workspace-nav .workspace-links .workspace-subscribe:hover { background: var(--ws-tint-hover); color: #fff; } }
 .orbit-ui .workspace-nav .workspace-plan { transition: background-color .15s ease,color .15s ease,scale .16s var(--ease-out); }
 .orbit-ui .workspace-nav .workspace-plan:active { scale: .97; }
 .workspace-plan-short { display: none; }
+
+/* A client's own logo takes the place of the OrbitFlow one. Artwork that disappears on the menu gets a plate. */
+.workspace-brand { display: inline-flex; flex: none; align-self: start; max-width: 100%; border-radius: 12px; }
+.workspace-brand img { width: auto; max-width: min(190px,100%); height: auto; min-height: 44px; max-height: 92px; border-radius: 12px; object-fit: contain; object-position: left center; font-weight: 600; }
+.workspace-brand[data-plate] img { padding: 9px 13px; background: #fff; color: #19283b; }
+.workspace-brand[data-plate=dark] img { background: #14171c; color: #fff; }
 
 /* Page header */
 .ws-header { display: flex; align-items: center; justify-content: space-between; gap: 16px 32px; flex-wrap: wrap; margin: 0 0 24px; }
@@ -31,9 +41,9 @@
 .orbit-ui .ws-actions .button { min-height: 44px; padding: 10px 16px; gap: 8px; }
 .orbit-ui .ws-actions .ws-icon-button { width: 44px; padding: 0; }
 .orbit-ui :is(.op-page,.wt-page) :is(.button,[data-slot=button]) { border-radius: 10px; }
-.orbit-ui :is(.op-page,.wt-page) :is(.button-primary,[data-slot=button][data-variant=default]) { background: var(--ws-accent); background-image: none; box-shadow: none; color: #1c0f08; }
-@media(hover:hover) and (pointer:fine) { .orbit-ui :is(.op-page,.wt-page) :is(.button-primary,[data-slot=button][data-variant=default]):hover:not(:disabled) { background: #ffa582; box-shadow: none; transform: none; } }
-.orbit-ui :is(.op-page,.wt-page) :is(.button-outline,[data-slot=button][data-variant=outline],.wt-link-button) { background: transparent; border-color: #42536b; box-shadow: none; }
+.orbit-ui :is(.op-page,.wt-page) :is(.button-primary,[data-slot=button][data-variant=default]) { background: var(--ws-fill); background-image: none; box-shadow: none; color: var(--ws-fill-ink); }
+@media(hover:hover) and (pointer:fine) { .orbit-ui :is(.op-page,.wt-page) :is(.button-primary,[data-slot=button][data-variant=default]):hover:not(:disabled) { background: var(--ws-fill-hover); box-shadow: none; transform: none; } }
+.orbit-ui :is(.op-page,.wt-page) :is(.button-outline,[data-slot=button][data-variant=outline],.wt-link-button) { background: transparent; border-color: var(--ws-edge); box-shadow: none; }
 @media(hover:hover) and (pointer:fine) { .orbit-ui :is(.op-page,.wt-page) :is(.button-outline,[data-slot=button][data-variant=outline],.wt-link-button):hover:not(:disabled) { background: var(--ws-raised); transform: none; } }
 .orbit-ui :is(.op-page,.wt-page) :is(h2,h3) { letter-spacing: -.015em; }
 
@@ -57,9 +67,9 @@
 /* Lead list */
 .ws-panel { overflow: hidden; border: 1px solid var(--ws-line); border-radius: var(--ws-radius); background: var(--ws-surface); }
 .ws-table { width: 100%; border-collapse: collapse; table-layout: fixed; text-align: left; }
-.orbit-ui .op-page .ws-table th { height: auto; padding: 11px 16px; background: #141d2a; color: var(--ws-muted); font-size: .8125rem; font-weight: 600; }
+.orbit-ui .op-page .ws-table th { height: auto; padding: 11px 16px; background: var(--ws-head); color: var(--ws-muted); font-size: .8125rem; font-weight: 600; }
 .orbit-ui .op-page .ws-table td { padding: 14px 16px; border-top: 1px solid var(--ws-line); font-size: .9375rem; line-height: 1.5; vertical-align: middle; overflow-wrap: anywhere; }
-@media(hover:hover) and (pointer:fine) { .orbit-ui .op-page .ws-table tbody tr:hover { background: #1d293a; } }
+@media(hover:hover) and (pointer:fine) { .orbit-ui .op-page .ws-table tbody tr:hover { background: var(--ws-hover); } }
 .ws-table th:first-child { width: 22%; }
 .ws-table th:nth-child(3) { width: 136px; }
 .ws-table th:nth-child(4) { width: 19%; }
@@ -67,21 +77,21 @@
 .ws-table th:last-child { width: 106px; }
 .ws-table strong { display: block; font-weight: 600; }
 .ws-table small { display: block; color: var(--ws-muted); font-size: .8125rem; line-height: 1.5; }
-.ws-brief { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: #c6d1df; font-size: .875rem; }
+.ws-brief { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--ws-soft); font-size: .875rem; }
 .ws-quiet { color: var(--ws-muted); }
 .ws-late { color: var(--ws-warn); font-weight: 600; white-space: nowrap; }
 .ws-table :is(.ws-quiet,.ws-late,td) { font-variant-numeric: tabular-nums; }
-.orbit-ui .op-page .ws-open { min-height: 40px; padding: 7px 14px; border: 1px solid #42536b; border-radius: 9px; background: transparent; color: var(--ws-ink); font-size: .875rem; font-weight: 600; white-space: nowrap; }
+.orbit-ui .op-page .ws-open { min-height: 40px; padding: 7px 14px; border: 1px solid var(--ws-edge); border-radius: 9px; background: transparent; color: var(--ws-ink); font-size: .875rem; font-weight: 600; white-space: nowrap; }
 @media(hover:hover) and (pointer:fine) { .orbit-ui .op-page .ws-open:hover { border-color: #6b7f9b; background: var(--ws-raised); } }
 .orbit-ui .ws-panel .op-pagination { margin: 0; padding: 14px 16px; border-top: 1px solid var(--ws-line); }
 .orbit-ui .ws-panel .op-empty { margin: 0; border: 0; background: none; }
 
 /* Dialogs render outside the page, so they repeat its button and surface rules. */
-.op-dialog.op-dialog,.wt-dialog.wt-dialog,.voice-dialog.voice-dialog { background: var(--ws-surface) !important; border-color: #42536b !important; border-radius: var(--ws-radius) !important; }
+.op-dialog.op-dialog,.wt-dialog.wt-dialog,.voice-dialog.voice-dialog { background: var(--ws-surface) !important; border-color: var(--ws-edge) !important; border-radius: var(--ws-radius) !important; }
 .orbit-ui :is(.op-dialog,.wt-dialog,.voice-dialog) :is(.button,[data-slot=button]) { min-height: 44px; border-radius: 10px; }
-.orbit-ui :is(.op-dialog,.wt-dialog,.voice-dialog) :is(.button-primary,[data-slot=button][data-variant=default]) { background: var(--ws-accent); background-image: none; box-shadow: none; color: #1c0f08; }
-@media(hover:hover) and (pointer:fine) { .orbit-ui :is(.op-dialog,.wt-dialog,.voice-dialog) :is(.button-primary,[data-slot=button][data-variant=default]):hover:not(:disabled) { background: #ffa582; box-shadow: none; transform: none; } }
-.orbit-ui :is(.op-dialog,.wt-dialog,.voice-dialog) :is(.button-outline,[data-slot=button][data-variant=outline]) { background: transparent; border-color: #42536b; box-shadow: none; }
+.orbit-ui :is(.op-dialog,.wt-dialog,.voice-dialog) :is(.button-primary,[data-slot=button][data-variant=default]) { background: var(--ws-fill); background-image: none; box-shadow: none; color: var(--ws-fill-ink); }
+@media(hover:hover) and (pointer:fine) { .orbit-ui :is(.op-dialog,.wt-dialog,.voice-dialog) :is(.button-primary,[data-slot=button][data-variant=default]):hover:not(:disabled) { background: var(--ws-fill-hover); box-shadow: none; transform: none; } }
+.orbit-ui :is(.op-dialog,.wt-dialog,.voice-dialog) :is(.button-outline,[data-slot=button][data-variant=outline]) { background: transparent; border-color: var(--ws-edge); box-shadow: none; }
 @media(hover:hover) and (pointer:fine) { .orbit-ui :is(.op-dialog,.wt-dialog,.voice-dialog) :is(.button-outline,[data-slot=button][data-variant=outline]):hover:not(:disabled) { background: var(--ws-raised); transform: none; } }
 .orbit-ui .op-dialog .op-brief { margin: 8px 0 20px; padding: 14px 16px; border-color: var(--ws-line); background: var(--ws-bg); line-height: 1.6; }
 .op-dialog [data-slot=select-value] { text-transform: capitalize; }
@@ -108,14 +118,14 @@
 .orbit-ui .wt-page .wt-updated { color: var(--ws-muted); font-size: .8125rem; }
 .orbit-ui .wt-page :is(.wt-visitor,.wt-panel-head,.wt-visitors) { border-color: var(--ws-line); }
 .orbit-ui .wt-page .wt-visitor { padding: 13px 18px; }
-@media(hover:hover) and (pointer:fine) { .orbit-ui .wt-page .wt-visitor:hover { background: #1d293a; } }
+@media(hover:hover) and (pointer:fine) { .orbit-ui .wt-page .wt-visitor:hover { background: var(--ws-hover); } }
 .orbit-ui .wt-page .wt-visitor.selected { background: var(--ws-raised); box-shadow: inset 3px 0 var(--ws-accent); }
 .orbit-ui .wt-page .wt-avatar { border: 0; background: var(--ws-raised); color: var(--ws-muted); }
 .orbit-ui .wt-page :is(.wt-visitor small,.wt-footnote,.wt-event-heading time,.wt-insights p,.wt-session span) { color: var(--ws-muted); font-size: .8125rem; }
 .orbit-ui .wt-page .wt-configuration dt { color: var(--ws-muted); font-size: .8125rem; letter-spacing: 0; text-transform: none; }
 .orbit-ui .wt-page .wt-footer { border-color: var(--ws-line); color: var(--ws-muted); }
 .orbit-ui .op-page .voice-toolbar { margin-bottom: 20px; }
-.orbit-ui .op-page .voice-banner { gap: 14px; margin-bottom: 12px; padding: 14px 18px; border-color: #5b4030; border-radius: var(--ws-radius); background: #241f22; }
+.orbit-ui .op-page .voice-banner { gap: 14px; margin-bottom: 12px; padding: 14px 18px; border-color: #5b4030; border-radius: var(--ws-radius); background: var(--brand-panel,#241f22); }
 .orbit-ui .op-page .voice-banner h2 { margin: 0 0 2px; font-size: 1rem; }
 .orbit-ui .op-page .voice-banner p { font-size: .9375rem; line-height: 1.55; }
 .orbit-ui .op-page .voice-log { margin-top: 20px; }
@@ -137,6 +147,9 @@
 }
 @media(max-width:1199px) {
   .orbit-ui .workspace-nav.workspace-nav { border-color: var(--ws-line); border-radius: var(--ws-radius); }
+  .workspace-brand { align-self: center; }
+  .workspace-brand img { max-width: 150px; height: 44px; max-height: none; }
+  .workspace-brand[data-plate] img { padding: 6px 10px; }
 }
 @media(max-width:900px) {
   .ws-stats { grid-template-columns: repeat(3,minmax(0,1fr)); }
@@ -180,5 +193,6 @@
   .workspace-plan-short { display: inline; }
   .orbit-ui .workspace-nav > .orbit-brand > span:last-child { font-size: 1.15rem; }
 }
+@media(max-width:480px) { .workspace-brand img { max-width: 104px; } }
 @media(max-width:389px) { .orbit-ui .workspace-nav > .orbit-brand > span:last-child { display: none; } }
 @media(forced-colors:active) { .ws-status { border: 1px solid; } }

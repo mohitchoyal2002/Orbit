@@ -12,5 +12,5 @@ export default async function ClientWorkspace({ returnTo = "/portal", client }: 
   if (!workspaces.length) {
     return <NoActiveWorkspace websiteHref={navigation.websiteHref} adminHref={owner ? navigation.studioHref : undefined} />;
   }
-  return <Portal navigation={navigation} initialClient={requested} />;
+  return <Portal navigation={navigation} initialClient={requested} workspaces={workspaces} />;
 }

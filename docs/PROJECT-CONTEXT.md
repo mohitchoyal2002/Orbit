@@ -72,7 +72,7 @@ A Cloudflare cron runs the AI-calling queue and the other background work every 
 - Zod validation
 - Google OIDC for optional Google sign-in
 - Resend for transactional email
-- Gemini as an optional, bounded classifier in the synthetic coaching demo
+- Gemini as an optional, bounded classifier in the synthetic coaching demo, and to choose a workspace's theme from its logo
 - WhatsApp Cloud API adapters for a restricted per-client pilot
 - HubSpot contact adapter
 - Sarvam Voice Agents for Indian-language calling
@@ -348,7 +348,7 @@ Values live in Cloudflare Worker secrets, not in source control.
 | `ORBIT_GOOGLE_CLIENT_SECRET` | Google OIDC client secret |
 | `ORBIT_RESEND_API_KEY` | Transactional email provider key |
 | `ORBIT_EMAIL_FROM` | Verified OrbitFlow sender |
-| `ORBIT_GEMINI_KEY` | Optional synthetic-demo classifier key |
+| `ORBIT_GEMINI_KEY` | Chooses workspace themes from logos, and classifies questions in the synthetic demo. Optional: without it, themes use the logo's strongest colours |
 | `ORBIT_GEMINI_MODEL` | Optional Gemini model override |
 | `ORBIT_COACHING_CONNECTORS_JSON` | Per-client WhatsApp pilot connectors |
 | `ORBIT_META_APP_ID`, `ORBIT_META_APP_SECRET`, `ORBIT_META_CONFIG_ID`, `ORBIT_META_WEBHOOK_TOKEN`, `ORBIT_META_TOKEN_KEY` | OrbitFlow's Meta app for client WhatsApp numbers; see `docs/whatsapp.md` |

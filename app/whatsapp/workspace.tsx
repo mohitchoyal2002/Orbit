@@ -80,7 +80,7 @@ export default function WhatsAppWorkspace({ navigation, workspace, owner }: { na
   const reload = useCallback(() => load(), [load]);
 
   return <main className="op-page shell">
-    <WorkspaceNav active="whatsapp" owner={owner} {...navigation} clientId={client} tracking={!!workspace.tracking_enabled} whatsapp={!!workspace.whatsapp_enabled} calling={!!workspace.calling_enabled} subscribed={!!workspace.subscribed}/>
+    <WorkspaceNav active="whatsapp" owner={owner} {...navigation} clientId={client} brand={workspace} tracking={!!workspace.tracking_enabled} whatsapp={!!workspace.whatsapp_enabled} calling={!!workspace.calling_enabled} subscribed={!!workspace.subscribed}/>
     <header className="ws-header wa-header" id="workspace-content" tabIndex={-1}>
       <div><h1>WhatsApp</h1><p>{connected ? <><span className="wa-number">{formatPhone(connection.display_phone)}</span>{connection.verified_name && ` · ${connection.verified_name}`}</> : `Chat and send offers from ${workspace.name}’s own number.`}</p></div>
       {connected && <nav className="wa-tabs" aria-label="WhatsApp">{tabs.map(item => <a key={item.id} href={`#${item.id}`} aria-current={tab === item.id ? "page" : undefined}>

@@ -5,10 +5,12 @@ import { ArrowRight, ArrowUpRight, Building2, CircleHelp, CreditCard, Globe, Inb
 import { OrbitMark } from "@/components/orbit-brand";
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import WorkspaceDialog from "@/components/workspace-dialog";
+import type { BrandLogo } from "@/lib/brand";
 import { rupees } from "@/lib/subscription";
 import type { DashboardData, Workspace } from "@/lib/workspaces";
 import type { SiteNavigation } from "@/lib/site-domains";
 import Inbox from "./inbox";
+import LogoField from "./logo-field";
 import HelpAndSupport from "./support";
 import WhatsAppActivity from "./whatsapp";
 import NoticeToast from "@/components/notice-toast";
@@ -19,6 +21,8 @@ const weekdays = new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", weekday: "s
 const labels: Record<string, string> = {
   workspace_created: "Workspace created",
   workspace_renamed: "Workspace renamed",
+  logo_updated: "Workspace logo changed",
+  logo_removed: "Workspace logo removed",
   workspace_archived: "Workspace archived",
   workspace_restored: "Workspace restored",
   tracking_enabled: "AI tracking enabled",
@@ -61,6 +65,8 @@ export default function AdminDashboard({ navigation, clientHref }: { navigation:
   const section = sections.find(item => item.id === hash)?.id ?? "dashboard";
   const [selected, setSelected] = useState("");
   const [modal, setModal] = useState<Modal>();
+  const [logo, setLogo] = useState<BrandLogo | null>();
+  const [choosingTheme, setChoosingTheme] = useState(false);
   const [filter, setFilter] = useState("");
   const [error, setError] = useState("");
   const [mutationError, setMutationError] = useState("");
@@ -113,6 +119,8 @@ export default function AdminDashboard({ navigation, clientHref }: { navigation:
 
   function open(next: Modal) {
     setMutationError("");
+    setLogo(undefined);
+    setChoosingTheme(false);
     setModal(next);
   }
 
@@ -141,15 +149,15 @@ export default function AdminDashboard({ navigation, clientHref }: { navigation:
     const form = new FormData(event.currentTarget);
     const name = String(form.get("name"));
     if (modal.type === "create") {
-      const result = await mutate({ action: "create", requestId: modal.id, name, email: String(form.get("email")) }, "Workspace created.");
+      const result = await mutate({ action: "create", requestId: modal.id, name, email: String(form.get("email")), ...(logo && { logo }) }, "Workspace created.");
       if (result?.clientId && result.intakeKey) {
         setSelected(result.clientId);
         open({ type: "key", id: result.clientId, key: result.intakeKey });
         void load();
       }
     } else {
-      const result = await mutate({ action: modal.type, client: modal.workspace.id, name },
-        modal.type === "archive" ? "Workspace archived." : "Workspace name updated.");
+      const result = await mutate({ action: modal.type, client: modal.workspace.id, name, ...(modal.type === "rename" && logo !== undefined && { logo }) },
+        modal.type === "archive" ? "Workspace archived." : "Workspace updated.");
       if (result) {
         setModal(undefined);
         if (modal.type === "archive" && selected === modal.workspace.id) setSelected("");
@@ -278,7 +286,7 @@ export default function AdminDashboard({ navigation, clientHref }: { navigation:
           ? "This removes member access and pauses calling. You can restore the workspace and its records from Archived workspaces."
           : modal?.type === "key" ? "Copy this key for the client’s server-side enquiry form. It will only be shown here once."
           : modal?.type === "create" ? "Create the workspace and grant access to the client’s sign-in email."
-          : "Update the name shown across the workspace."}</DialogDescription></DialogHeader>
+          : "Update the name and logo shown across the workspace."}</DialogDescription></DialogHeader>
         {mutationError && <p className="admin-error" role="alert">{mutationError}</p>}
         {modal?.type === "key" ? <div className="admin-key">
           <code>/api/intake/{modal.id}</code><textarea aria-label="Website intake key" readOnly value={modal.key} rows={3}/>
@@ -290,7 +298,8 @@ export default function AdminDashboard({ navigation, clientHref }: { navigation:
           <label>{modal.type === "archive" ? `Type ${modal.workspace.name} to confirm` : "Workspace name"}
             <input name="name" required minLength={2} maxLength={160} defaultValue={modal.type === "rename" ? modal.workspace.name : ""}/></label>
           {modal.type === "create" && <label>Client sign-in email<input type="email" name="email" required maxLength={254}/></label>}
-          <button type="submit" className={modal.type === "archive" ? "admin-danger" : "admin-primary"} disabled={busy}>
+          {modal.type !== "archive" && <LogoField workspace={modal.type === "rename" ? modal.workspace : undefined} value={logo} onChange={setLogo} choosing={choosingTheme} onChoosing={setChoosingTheme}/>}
+          <button type="submit" className={modal.type === "archive" ? "admin-danger" : "admin-primary"} disabled={busy || choosingTheme}>
             {busy ? "Saving…" : modal.type === "archive" ? "Delete workspace" : modal.type === "rename" ? "Save changes" : "Create workspace"}
           </button>
         </form>}

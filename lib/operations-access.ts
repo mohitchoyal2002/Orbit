@@ -5,6 +5,7 @@ import { requestOriginAllowed, readBoundedJson } from "@/lib/enquiries";
 import type { z } from "zod";
 import { headers } from "next/headers";
 import { SITE_HOST_HEADER } from "./site-domains";
+import type { BrandedWorkspace } from "./brand";
 import { subscribedSql, workspaceLocked, workspaceOpenSql } from "./subscription-access";
 
 export const workspaceRoles = ["admin", "operator", "viewer"] as const;
@@ -33,9 +34,7 @@ export async function ownerAccess() {
   if (!user.owner) throw new HttpError(403,"Only the studio owner can change this setting.");
   return user;
 }
-export type ActiveWorkspace = {
-  id: string;
-  name: string;
+export type ActiveWorkspace = BrandedWorkspace & {
   active: number;
   tracking_enabled: number;
   whatsapp_enabled: number;
@@ -49,11 +48,12 @@ export async function listActiveWorkspaces(user: { id: string | null; email: str
   const db = database();
   const owner = isStudioOwnerEmail(user.email);
   const fields = `c.id,c.name,c.active,c.tracking_enabled,c.whatsapp_enabled,COALESCE(v.admin_enabled,0) AS calling_enabled,
-    ${subscribedSql("c.id")} AS subscribed,${owner ? "0" : `NOT ${workspaceOpenSql("c.id")}`} AS locked`;
+    b.accent,b.base,b.highlight,b.mode,b.backdrop,b.updated_at AS logo_at,${subscribedSql("c.id")} AS subscribed,${owner ? "0" : `NOT ${workspaceOpenSql("c.id")}`} AS locked`;
+  const source = "clients c LEFT JOIN voice_settings v ON v.client_id=c.id LEFT JOIN workspace_brands b ON b.client_id=c.id";
   const query = owner
-    ? db.prepare(`SELECT ${fields} FROM clients c LEFT JOIN voice_settings v ON v.client_id=c.id
+    ? db.prepare(`SELECT ${fields} FROM ${source}
         WHERE c.active=1 ORDER BY c.created_at DESC,c.id LIMIT 200`)
-    : db.prepare(`SELECT ${fields} FROM clients c LEFT JOIN voice_settings v ON v.client_id=c.id
+    : db.prepare(`SELECT ${fields} FROM ${source}
         WHERE c.active=1 AND EXISTS(SELECT 1 FROM memberships m WHERE m.client_id=c.id AND m.active=1
           AND (m.user_id=? OR (m.user_id IS NULL AND m.email=?))) ORDER BY c.name,c.id LIMIT 200`)
       .bind(user.id,user.email.toLowerCase());

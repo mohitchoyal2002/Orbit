@@ -326,7 +326,7 @@ h1, h2, h3 { text-wrap: balance; }
 .ca-page.ca-page { --primary: #ff986f; --primary-foreground: #211710; --background: #151c26; --foreground: #f1f3f7; --border: #354152; --input: #465365; --accent: #2b3544; }
 .op-dialog.op-dialog, .ca-dialog.ca-dialog { background: #1a222d!important; border-color: #4a5463!important; box-shadow: 0 30px 120px #0009; border-radius: 19px; }
 .op-dialog [data-slot=dialog-description], .ca-dialog [data-slot=dialog-description] { color: #b9c2d0; font-size: .9375rem; line-height: 1.7; }
-.op-dialog .op-field input, .op-dialog .op-field textarea, .ca-dialog .ca-field input, .ca-dialog .ca-field textarea { background: #111823; border-color: #4b586b; border-radius: 9px; }
+.op-dialog .op-field input, .op-dialog .op-field textarea, .ca-dialog .ca-field input, .ca-dialog .ca-field textarea { background: var(--brand-input,#111823); border-color: var(--brand-edge,#4b586b); border-radius: 9px; }
 .op-dialog [data-slot=dialog-title], .ca-dialog [data-slot=dialog-title] { letter-spacing: -.035em; font-size: 1.6rem; }
 @media(min-width:1500px) { .hero-flow-card { right: max(70px,calc((100vw - 1320px)/2)); } }
 @media(max-width:1050px) {

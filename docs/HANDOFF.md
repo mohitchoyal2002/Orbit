@@ -31,7 +31,7 @@ OrbitFlow helps service businesses in India follow up on their enquiries. The ow
 
 - The owner writes in Hinglish. Reply in simple Hinglish, in Roman script. Code, docs and the site itself stay in English.
 - Sign-in is Google only. The owner removed ChatGPT sign-in on 25 December 2026.
-- Use the design skills by Emil Kowalski (<https://github.com/emilkowalski/skills>) for interface work, and follow `docs/DESIGN-MOTION.md`. Admin is light, the client workspace is dark, and the accent is `#ff8a5f`.
+- Use the design skills by Emil Kowalski (<https://github.com/emilkowalski/skills>) for interface work, and follow `docs/DESIGN-MOTION.md`. Admin is light, the client workspace is dark, and the accent is `#ff8a5f`. A workspace with its own logo takes its colours from the logo, and is light or dark to suit it.
 - Check interface changes in a real browser from 320px to 1440px wide.
 - Never invent clients, numbers, prices or results. Show zero when there is nothing to count.
 - Do not commit, push or deploy unless the owner asks.
@@ -47,12 +47,13 @@ The owner chose to run it with Razorpay **test** keys for now, so no real money 
 | Admin dashboard, inbox, support requests, archive and restore | Built |
 | Client workspace and marketing redesign | Built |
 | Feature switches for each workspace | Built. AI tracking, WhatsApp and AI calling tabs show only when the admin turns them on |
+| Client logo, with a dashboard theme chosen by Gemini | Built and tested. **Not deployed yet**: it needs migration `0016` |
 | WhatsApp for clients: connect, chats, templates, campaigns | Built and tested against a fake Meta. **No real Meta account has been connected and no real message sent** |
 | Monthly offer limit and Meta cost estimate | Built. Payment for extra offers does not exist |
 | Subscriptions with UPI Autopay, invoices and admin totals | Live with Razorpay test keys. Subscribing and cancelling work there. **No real payment yet.** The owner turns the client lock on or off on the admin dashboard |
 | AI calling | Older work with an unsolved delivery problem. See "AI calling" in `docs/PROJECT-CONTEXT.md` |
 
-Commit `d938b14` renumbered the migrations: `0008_flippant_mindworm` came first on the live database, so the workspace and WhatsApp migrations are now `0009` to `0013`. Billing added `0014_subscriptions`, and the lock switch added `0015_platform_settings`.
+Commit `d938b14` renumbered the migrations: `0008_flippant_mindworm` came first on the live database, so the workspace and WhatsApp migrations are now `0009` to `0013`. Billing added `0014_subscriptions`, the lock switch added `0015_platform_settings`, and client logos add `0016_workspace_brands`.
 
 ## What the owner decided
 
@@ -66,6 +67,10 @@ Commit `d938b14` renumbered the migrations: `0008_flippant_mindworm` came first 
 - The invoice shows only "OrbitFlow" as the seller for now. The owner will decide later about a business name, address and GSTIN.
 - The workspace opens only for subscribers. The owner can open every workspace without a subscription. A prompt to subscribe shows once a day.
 - Admin shows subscribed clients, clients without a subscription and total revenue.
+
+**Client logo**
+- The admin can choose a logo while creating a workspace, or later from "Edit workspace". The client's workspace shows it and takes its colours. The owner wants Gemini to choose the theme at that moment, light or dark to suit the logo, and the choice to be saved with the workspace. A workspace without a logo keeps the OrbitFlow look exactly. See "Client brands" in `docs/DESIGN-MOTION.md`.
+- Sign-in, the admin dashboard, invoices and Razorpay checkout stay OrbitFlow.
 
 **Client menu**
 - Only Enquiry inbox, WhatsApp, AI tracking and AI calling, each shown when it is on for the workspace. Admissions, Team, Operations and CSV campaigns were removed on purpose. `tests/subdomains.test.mjs` fails if another tab appears.
@@ -109,7 +114,7 @@ About task 7: `runAll` in `lib/runner.ts` runs everything. Work that was due ove
 - **Provider requests:** use `redirect: "manual"`. Cloudflare Workers reject `redirect: "error"`. Several older WhatsApp, HubSpot, email and AI requests used it and probably failed live. They are fixed here but not checked live.
 - **Several sessions:** other AI sessions also push to GitHub and publish. Run `git fetch` and compare with `origin/main` before starting.
 - **D1 search:** patterns for `LIKE` over 50 bytes fail, and a Hindi name can pass that. Use `instr`, as in `lib/whatsapp-messages.ts`.
-- **Missing migrations:** without `0008` to `0015`, the client and admin pages fail.
+- **Missing migrations:** without `0008` to `0016`, the client and admin pages fail.
 - **Local migrations:** Wrangler's local simulator does not run on the owner's machine because its GLIBC is too old. Remote commands such as `deploy` and `d1 execute --remote` do run. The last three were applied to the SQLite file under `.wrangler/state` with Node's `node:sqlite`, then recorded in `d1_migrations`. Back up the file first.
 - **Local sign-in:** `npm run dev` accepts only Google sign-in on `http://localhost:5173`. To look at private pages without it, the earlier work served `dist/` from a small Node server with an in-memory database, a stub for `cloudflare:workers`, fake Meta replies and a test Google session. It was kept in `/tmp/opencode/preview`, outside the repository, and may be gone.
 - **Builds:** several suites and that preview read `dist/`. Do not build while one of them is running.

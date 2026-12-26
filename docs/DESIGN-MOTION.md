@@ -18,6 +18,19 @@ The marketing page includes a **lead-flow story immediately after the hero**, im
 
 The stage pins only when a desktop viewport is at least 960px wide and the measured panel fits within its height. A `ResizeObserver` rechecks this after font/layout changes. Mobile, short and enlarged-text layouts use normal scrolling and show every workflow step. Without JavaScript, with reduced motion, or with motion paused, the poster and the complete readable example remain. Video sources are absent from server-rendered markup and attached only when motion and visibility permit them.
 
+## Client brands
+
+A workspace can have its own logo. `app/studio/logo-field.tsx` reads the chosen file in the admin's browser: it trims the empty margin, turns light paper behind the artwork white, measures the colours, and saves a small PNG or WebP. An SVG becomes a plain picture, because an SVG can carry a script. `lib/brand.ts` holds the colour rules, and `components/workspace-nav.tsx` shows the logo and prints the colours for every client page.
+
+- **Who chooses:** Gemini, while the admin creates or edits the workspace. `lib/brand-theme.ts` sends it the logo, what is behind it and the measured colours. It decides whether the workspace is **light or dark**, and picks three of the measured colours: one for the pages, one for buttons and one for small details. The choice is saved in `workspace_brands` with the logo, so Gemini is asked once per logo and never when a client opens the dashboard.
+- **If Gemini doesn't answer:** three tries on two models, then `paletteColours` and `logoSetting` choose from the logo itself. The form says so and offers "Ask Gemini again".
+- **Light workspaces:** `lib/brand.ts` has a second set of surfaces, and `app/workspace-light.css` replaces every colour that was written for the dark look. When you add a fixed colour to a client page, add its light version there, or use a `--ws-*` variable, which needs nothing more.
+- **Readable text:** the theme keeps the lightness of those surfaces and changes their hue, whatever Gemini picks. A black, white or grey logo gives a neutral theme. `tests/workspace-brand.test.mjs` checks the contrast.
+- **Plate:** a logo gets a white or dark plate only when it would be hard to see on the menu.
+- **Not from the logo:** status, warning and error colours, and the WhatsApp chat colours. They only have a light and a dark version.
+- **No logo:** nothing changes. Use the `--ws-*` variables in `app/workspace.css` for new client styles. In a shared style sheet, write `var(--brand-…, <default>)`: the `--brand-*` variables exist only for a workspace with a logo.
+- **Accent or fill:** `--ws-accent` is for text and icons, `--ws-fill` with `--ws-fill-ink` is for buttons, and `--ws-tint` with `--ws-tint-ink` is for the soft button and tags.
+
 ## Motion rules
 
 `app/motion.css` holds the shared rules for the marketing site, the client portal and the admin dashboard. They follow the animation and Apple-design guidance in [emilkowalski/skills](https://github.com/emilkowalski/skills).

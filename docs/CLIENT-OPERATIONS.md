@@ -22,7 +22,7 @@ Implementation date: 7 September 2026. This change adds the first client-operati
 ## Access model
 
 1. The studio owner signs in and opens `/portal` (also linked from `/studio`).
-2. Create a workspace and enter the client's **Google account email**.
+2. Create a workspace and enter the client's **Google account email**. A brand logo is optional; the client's workspace shows it and takes its colours.
 3. Separately allow that client in the Site's viewer sharing. An application membership alone cannot bypass the Site's audience restrictions.
 4. The invited email claims its membership on its first authorized workspace request. Later requests require the same stable Site user ID. Changing an email does not transfer the claimed membership to a different identity.
 5. The client portal opens on the **Enquiry inbox**. The **WhatsApp**, **AI tracking** and **AI calling** tabs appear only when the owner turns them on for that workspace in the admin dashboard. Client members manage their own leads and follow-ups there. Workflows, onboarding, reports, product requests and case studies remain available through `/api/operations` but have no portal screen. Only the studio owner can manage memberships, workflow switches, provider runs and case-study drafts.

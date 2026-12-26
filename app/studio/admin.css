@@ -107,6 +107,28 @@
 .admin-dialog [data-slot=dialog-description] { color: #52627a; }
 .admin-form,.admin-key { display: grid; gap: 14px; }
 .admin-key code,.admin-key textarea { overflow-wrap: anywhere; }
+.admin-logo { display: grid; gap: 10px; }
+.admin-logo > span { font-size: .85rem; font-weight: 600; }
+.admin-logo > span small { color: #52627a; font-size: inherit; font-weight: 400; }
+.admin-logo .admin-hint { margin: 0; color: #52627a; }
+.admin-logo .admin-hint svg { display: inline; margin: -2px 7px 0 0; vertical-align: middle; }
+.admin-logo .admin-error { margin: 0; }
+.admin-logo-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-logo label.admin-secondary { position: relative; display: inline-flex; font-size: .875rem; }
+.admin-form.admin-form.admin-form .admin-logo input { position: absolute; inset: 0; width: 100%; min-height: 0; padding: 0; opacity: 0; cursor: pointer; }
+.admin-logo label:focus-within:has(:focus-visible) { outline: 2px solid #c2501f; outline-offset: 2px; }
+.admin-logo-preview { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); overflow: hidden; border: 1px solid var(--ws-line); border-radius: 12px; background: var(--ws-bg); }
+.admin-logo-image { display: grid; place-items: center start; min-height: 112px; padding: 16px; background: var(--ws-nav); }
+.admin-logo-image img { max-width: 100%; max-height: 92px; border-radius: 10px; }
+.admin-logo-image[data-plate] img { padding: 9px 12px; background: #fff; }
+.admin-logo-image[data-plate=dark] img { background: #14171c; }
+.admin-logo-sample { display: grid; align-content: center; justify-items: start; gap: 10px; padding: 16px; font-size: .8125rem; }
+.admin-logo-sample span { display: inline-flex; align-items: center; gap: 8px; padding: 8px 11px; border-radius: 9px; background: var(--ws-raised); color: var(--ws-ink); font-weight: 600; }
+.admin-logo-sample svg { color: var(--ws-accent); }
+.admin-logo-sample p { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.admin-logo-sample :is(b,i) { padding: 7px 13px; border: 1px solid transparent; border-radius: 9px; font-style: normal; font-weight: 600; }
+.admin-logo-sample b { background: var(--ws-fill); color: var(--ws-fill-ink); }
+.admin-logo-sample i { border-color: var(--ws-tint-edge); background: var(--ws-tint); color: var(--ws-tint-ink); }
 @media (min-width: 981px) {
   /* Reserved while loading, so the workspace table does not move under the pointer. */
   .admin-overview .admin-card { min-height: 396px; }

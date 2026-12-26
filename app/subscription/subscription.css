@@ -1,4 +1,4 @@
-.sub-preview { max-width: 1000px; margin: 0 0 20px; padding: 10px 14px; border: 1px dashed #42536b; border-radius: 10px; color: var(--ws-muted); font-size: .875rem; }
+.sub-preview { max-width: 1000px; margin: 0 0 20px; padding: 10px 14px; border: 1px dashed var(--ws-edge); border-radius: 10px; color: var(--ws-muted); font-size: .875rem; }
 .sub-manage, .sub-invoices { max-width: 1000px; margin-bottom: 20px; }
 .sub-manage { padding: 24px 24px 14px; }
 .sub-manage dl { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px 24px; margin: 18px 0 10px; }
@@ -20,7 +20,7 @@
 .sub-plans { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px; max-width: 1000px; }
 /* Both plans share rows, so prices and buttons line up when the text wraps. */
 .sub-plan { display: grid; grid-row: span 5; grid-template-rows: subgrid; row-gap: 0; align-content: start; padding: 24px 24px 8px; }
-.sub-plan-open { border-color: #7d4a34; }
+.sub-plan-open { border-color: var(--ws-tint-edge); }
 .sub-name { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; }
 .orbit-ui .op-page .sub-plan h2 { margin: 0; font-size: 1.25rem; line-height: 1.4; word-spacing: .05em; }
 .sub-text { margin: 4px 0 0; color: var(--ws-muted); line-height: 1.5; text-wrap: pretty; }

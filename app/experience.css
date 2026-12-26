@@ -201,16 +201,16 @@
 @media(hover:hover) and (pointer:fine) { .orbit-ui :is(.wt-visitor,.ca-student):hover { background: #ffffff06; } }
 .orbit-ui :is(.wt-visitor.selected,.ca-student.selected) { background: #ff683b10; box-shadow: inset 3px 0 #ff683b; }
 .orbit-ui :is(.wt-avatar,.ca-avatar) { width: 38px; height: 38px; border-radius: 12px; background: #30343c; color: #d6dde7; border: 0; }
-.orbit-ui :is(.wt-visitor.selected .wt-avatar,.ca-student.selected .ca-avatar) { background: #ff683b; color: #25150e; }
+.orbit-ui :is(.wt-visitor.selected .wt-avatar,.ca-student.selected .ca-avatar) { background: var(--brand,#ff683b); color: #25150e; }
 .orbit-ui :is(.wt-tag,.ca-tag,.enquiry-status,.ca-stage,.op-badge) { border-radius: 6px; font-size: .75rem; line-height: 1.6; padding: 3px 8px; }
-.orbit-ui :is(.wt-session,.ca-current-booking) { background: #222c30; border-color: #7caec32a; border-radius: 12px; }
-.orbit-ui .wt-event-dot { border-color: #ff986c; background: #271c17; }
+.orbit-ui :is(.wt-session,.ca-current-booking) { background: var(--brand-input,#222c30); border-color: var(--brand-edge,#7caec32a); border-radius: 12px; }
+.orbit-ui .wt-event-dot { border-color: var(--brand,#ff986c); background: var(--brand-tint,#271c17); }
 .orbit-ui .wt-timeline li { padding-block: 17px; }
 .orbit-ui .wt-event-heading strong { font-size: .875rem; }
 .orbit-ui .wt-insights { gap: 16px; }
 .orbit-ui .wt-bar progress { height: 6px; border-radius: 20px; }
-.orbit-ui .wt-bar progress::-webkit-progress-value { background: #ff784c; }
-.orbit-ui .wt-bar progress::-moz-progress-bar { background: #ff784c; }
+.orbit-ui .wt-bar progress::-webkit-progress-value { background: var(--brand,#ff784c); }
+.orbit-ui .wt-bar progress::-moz-progress-bar { background: var(--brand,#ff784c); }
 .orbit-ui :is(.ca-inbox,.wt-visitors) { border-color: #ffffff18; }
 .orbit-ui .ca-thread { background: #13171b; padding: 24px; }
 .orbit-ui .ca-bubble { border-radius: 16px 16px 16px 3px; background: #2a3037; border-color: #ffffff0b; color: #e3e7ec; }
@@ -220,15 +220,15 @@
 .orbit-ui :is(.ca-mode,.op-mode) { border-radius: 12px; background: #29271e; border-color: #ad976435; color: #dccfab; }
 .orbit-ui .ca-slot { border-color: #ffffff1f; border-radius: 12px; transition: background .2s,border-color .2s; }
 @media(hover:hover) and (pointer:fine) { .orbit-ui .ca-slot:hover { background: #ffffff04; border-color: #ff986c65; } }
-.orbit-ui :is(.wt-page,.ca-page,.op-page) [data-slot=tabs-list] { display: flex; flex-wrap: wrap; height: auto; gap: 4px; background: #0d141e; padding: 4px; border-radius: 12px; }
+.orbit-ui :is(.wt-page,.ca-page,.op-page) [data-slot=tabs-list] { display: flex; flex-wrap: wrap; height: auto; gap: 4px; background: var(--ws-nav); padding: 4px; border-radius: 12px; }
 .orbit-ui :is(.wt-page,.ca-page,.op-page) [data-slot=tabs-trigger] { min-height: 41px; padding: 10px 16px; border-radius: 8px; font-size: .875rem; font-weight: 600; transition: background .25s,color .25s,box-shadow .25s; }
-.orbit-ui :is(.wt-page,.ca-page,.op-page) [data-slot=tabs-trigger][data-state=active] { background: #2c3b50 !important; color: #fff !important; box-shadow: none; }
+.orbit-ui :is(.wt-page,.ca-page,.op-page) [data-slot=tabs-trigger][data-state=active] { background: var(--brand-line,#2c3b50) !important; color: #fff !important; box-shadow: none; }
 .orbit-ui .wt-page [data-state=active]:not([data-slot=tabs-trigger]) { background: transparent !important; color: inherit !important; }
 .orbit-ui :is(.op-page,.ca-page,.wt-page,.studio-page) th { height: 50px; padding: 14px 18px; background: #22262c; color: #abb5c4; font-size: .8125rem; font-weight: 600; border-color: #ffffff12; }
 .orbit-ui :is(.op-page,.ca-page,.wt-page,.studio-page) td { padding: 20px 18px; font-size: .875rem; border-color: #ffffff12; }
 .orbit-ui :is(.op-page,.ca-page,.wt-page,.studio-page) tbody tr { transition: background .25s; }
 @media(hover:hover) and (pointer:fine) { .orbit-ui :is(.op-page,.ca-page,.wt-page,.studio-page) tbody tr:hover { background: #ffffff04; } }
-.orbit-ui :is(.op-empty,.ca-empty,.wt-empty,.inbox-empty) { background: #181c21; border: 1px dashed #ffffff2d; border-radius: 18px; padding: 48px 28px; }
+.orbit-ui :is(.op-empty,.ca-empty,.wt-empty,.inbox-empty) { background: var(--brand-panel,#181c21); border: 1px dashed #ffffff2d; border-radius: 18px; padding: 48px 28px; }
 .orbit-ui :is(.op-empty,.ca-empty,.wt-empty,.inbox-empty) h2 { font-size: 1.65rem; }
 .orbit-ui :is(.op-dialog,.ca-dialog,.wt-dialog,.contact-dialog) { padding: 30px; background: #1b1e24; }
 .orbit-ui :is(.op-saving,.ca-saving) { right: 20px; bottom: 74px; border-radius: 14px; }

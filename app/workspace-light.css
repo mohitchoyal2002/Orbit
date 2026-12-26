@@ -1,0 +1,90 @@
+/* A light workspace, for a logo that suits one (lib/brand.ts). The rules here only replace colours that were written for the dark one. */
+:root:has(.workspace-nav[data-mode=light]) {
+  color-scheme: light;
+  --ws-warn: #9a4a0c; --dim: #5b6779; --destructive: #b3261e;
+  --glass-fill: var(--ws-surface); --glass-line: var(--ws-line); --glass-edge: var(--ws-line); --glass-filter: none; --glass-shadow: 0 1px 2px #1b2b4014;
+
+  .orbit-ui { color: var(--ws-ink); }
+  .orbit-brand { color: var(--ws-ink); }
+  .skip-link { background: var(--ws-fill); color: var(--ws-fill-ink); }
+
+  /* Text that is white on the dark surfaces. */
+  .orbit-ui .workspace-nav :is(.workspace-tabs a[aria-current=page],.workspace-links a:hover,.workspace-links .workspace-subscribe:hover),
+  .wa-tabs a:is(:hover,[aria-current=page]) { color: var(--ws-ink); }
+  .orbit-ui .workspace-nav :is(.workspace-tabs a:not([aria-current=page]):hover,.workspace-links a:not(.workspace-subscribe):hover) { background: var(--ws-hover); }
+  .orbit-ui :is(.op-page,.wt-page) [data-slot=tabs-trigger][data-state=active] { background: var(--ws-surface) !important; color: var(--ws-ink) !important; box-shadow: 0 1px 3px #1b2b4029; }
+  .orbit-ui :is(.op-page,.wt-page) [data-slot=tabs-trigger]:not([data-state=active]) { color: var(--ws-muted); }
+  .orbit-ui :is(.op-page,.wt-page) [data-slot=tabs-list] { border-color: var(--ws-line); background: var(--ws-raised); }
+  .orbit-ui :is(.button-outline,[data-slot=button][data-variant=outline],.wt-link-button) { color: var(--ws-ink); }
+  .orbit-ui .op-page .ws-open:hover { border-color: var(--ws-field); }
+
+  /* Status */
+  .ws-status { background: #e6eaf0; color: #3d4b5f; }
+  .ws-status-new { background: #ffe8dc; color: #8f3a12; }
+  .ws-status-contacted { background: #dfedfc; color: #1c4f85; }
+  .ws-status-qualified { background: #ebe5fc; color: #55399b; }
+  .ws-status-won { background: #dcf3e7; color: #12603d; }
+  .orbit-ui :is(.voice-status.is-active,.state-completed) { border-color: #b5dcc7; background: #e3f5eb; color: #12603d; }
+  .orbit-ui .voice-table :is(.state-needs_review,.state-failed,.state-blocked) { border-color: #ecc9a8; background: #fdf0e3; color: #8a420b; }
+  .orbit-ui :is(.voice-status,.voice-pill) { background: var(--ws-raised); }
+  .orbit-ui .voice-status.is-active { background: #e3f5eb; }
+  .op-badge { border-color: var(--ws-line); background: var(--ws-raised); color: var(--ws-soft); }
+  .op-badge.good { border-color: #b5dcc7; background: #e3f5eb; color: #12603d; }
+  .op-badge.warn { border-color: #ecc9a8; background: #fdf0e3; color: #8a420b; }
+
+  /* Messages */
+  .orbit-ui :is(.op-notice,[role=status].op-notice,[role=status].wt-notice,.op-feedback) { border-color: #a9d8c0; background: #e8f7ef; color: #12603d; }
+  .orbit-ui :is(.op-error,.wt-error) { border-color: #eab5ab; background: #fdeeeb; color: #8a2318; }
+  .wa-problem,.orbit-ui .op-page .voice-banner { border-color: #ecc9a8; background: #fef6ec; }
+  .voice-banner > svg { color: var(--ws-warn); }
+  .voice-issue,.voice-action-hint { color: var(--ws-warn); }
+
+  /* Fields, dialogs and lists that open above the page */
+  .orbit-ui :is([data-slot=dialog-content],[data-slot=alert-dialog-content],[data-slot=select-content],[data-slot=dropdown-menu-content],[data-slot=popover-content]) { border-color: var(--ws-line); background: var(--ws-surface); color: var(--ws-ink); box-shadow: 0 24px 70px #14233a33; }
+  .op-dialog.op-dialog,.wt-dialog.wt-dialog,.voice-dialog.voice-dialog { border-color: var(--ws-line) !important; color: var(--ws-ink) !important; box-shadow: 0 24px 70px #14233a33; }
+  .orbit-ui [data-slot=dialog-overlay] { background: #14233a73; }
+  .orbit-ui :is([data-slot=dialog-description],[data-slot=alert-dialog-description]),.op-dialog [data-slot=dialog-description] { color: var(--ws-muted) !important; }
+  .orbit-ui :is(input:not([type=checkbox]):not([type=color]),textarea,[data-slot=select-trigger],.voice-form select) { border-color: var(--ws-field); background: var(--ws-surface); color: var(--ws-ink); box-shadow: none; }
+  .orbit-ui :is(input:not([type=checkbox]),textarea):focus { border-color: var(--ws-accent); box-shadow: 0 0 0 3px var(--ws-tint); }
+  .op-field,.op-check,.op-brief { color: var(--ws-soft); }
+  .op-note { color: var(--ws-muted) !important; }
+  .sub-prompt-art { margin: -28px -28px 22px; }
+  .op-check [data-slot=checkbox][data-state=checked] { border-color: var(--ws-fill); background: var(--ws-fill); color: var(--ws-fill-ink); }
+  .op-code,.op-secret { border-color: var(--ws-line); background: var(--ws-bg); color: var(--ws-soft); }
+  .op-divider,.op-send,.op-member { border-color: var(--ws-line); }
+
+  /* Tables, tracking and calling */
+  .orbit-ui :is(.op-page,.wt-page) th { border-color: var(--ws-line); background: var(--ws-head); color: var(--ws-muted); }
+  .orbit-ui :is(.op-page,.wt-page) :is(tr,td) { border-color: var(--ws-line); }
+  .orbit-ui :is(.op-page,.wt-page) tbody tr:hover { background: var(--ws-hover); }
+  .orbit-ui :is(.op-empty,.wt-empty) { border-color: var(--ws-edge); }
+  .orbit-ui :is(.op-empty [data-slot=empty-title],.op-table td > span.orange) { color: var(--ws-ink); }
+  .orbit-ui .op-empty [data-slot=empty-description] { color: var(--ws-muted); }
+  .orbit-ui :is(.op-title p,.op-section-head p,.op-panel > p,.op-pagination,.workspace-description) { color: var(--ws-muted); }
+  .wt-page { color: var(--ws-ink); }
+  .orbit-ui :is(.wt-toolbar,.op-toolbar,.wt-panel-head,.wt-visitors,.wt-privacy-note,.wt-dialog fieldset,.wt-install pre) { border-color: var(--ws-line); }
+  .wt-timeline li:before { background: var(--ws-line); }
+  .orbit-ui .wt-visitor.selected .wt-avatar { background: var(--ws-fill); color: var(--ws-fill-ink); }
+  .wt-bar progress,.wt-bar progress::-webkit-progress-bar { background: var(--ws-raised); }
+  .voice-page { --voice-line: var(--ws-line); }
+  .voice-aside blockquote { color: var(--ws-ink); }
+  .voice-conversation { border-color: var(--ws-line); }
+  .voice-turn { background: var(--ws-raised); }
+  .voice-turn.user { background: var(--ws-tint); }
+  .voice-metrics .voice-card:hover { box-shadow: none; }
+  a.sub-pdf:hover,.sub-more:hover { background: var(--ws-raised); }
+
+  /* WhatsApp's own light colours, so a preview looks like the real thing. */
+  .wa-chat,.wa-thread { background: #efeae2; color: #111b21; }
+  .wa-chat-name { border-color: #d6cfc3; }
+  .wa-bubble { background: #fff; color: #111b21; box-shadow: 0 1px 1px #0b141a1f; }
+  .wa-bubble-out { background: #d9fdd3; }
+  .wa-bubble small,.wa-chat .wa-empty,.wa-thread .wa-empty,.wa-meta,.wa-kind { color: #54656f; }
+  .wa-bubble-button { background: #fff; color: #00698c; box-shadow: 0 1px 1px #0b141a1f; }
+  .wa-file { color: #00698c; }
+  .wa-meta svg[data-read] { color: #0277a8; }
+  .wa-blank { background: #ffe8dc; color: #8f3a12; }
+  .wa-day { background: #fff; color: #54656f; }
+  .wa-photo { background: #dcd5c9; }
+  .wa-message[data-problem] .wa-bubble { background: #ffe6de; }
+}

@@ -6,7 +6,7 @@ import { Toaster } from "@/components/ui/sonner";
 
 const colors = {
   light: { "--normal-bg": "#fff", "--normal-text": "#19283b", "--normal-border": "#cbd7e3", "--border-radius": "12px", fontFamily: "inherit" },
-  dark: { "--normal-bg": "#223044", "--normal-text": "#eef3f9", "--normal-border": "#42536b", "--border-radius": "12px", fontFamily: "inherit" },
+  dark: { "--normal-bg": "var(--ws-raised)", "--normal-text": "var(--ws-ink)", "--normal-border": "var(--ws-edge)", "--border-radius": "12px", fontFamily: "inherit" },
 } as Record<"light" | "dark", CSSProperties>;
 
 // Confirmations float above the page, so saving never moves the control being used.

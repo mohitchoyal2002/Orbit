@@ -28,7 +28,7 @@
 .orbit-ui :is(.studio-title,.op-title,.ca-title,.wt-heading) h1 { letter-spacing: -.03em; line-height: 1.25; }
 .orbit-ui :is(.workspace-links a,.op-footer,.ca-footer,.wt-footer,.studio-note,.auth-access p,.auth-card .auth-privacy,.nav-cta,.demo-tab[data-slot]) { font-size: .875rem; }
 .orbit-ui :is(.wt-tag,.ca-tag,.enquiry-status,.ca-stage,.op-badge) { font-size: .875rem; }
-.orbit-ui :is(.op-page,.ca-page,.wt-page,.studio-page) th { font-size: .875rem; color: #c1cbd9; }
+.orbit-ui :is(.op-page,.ca-page,.wt-page,.studio-page) th { font-size: .875rem; color: var(--brand-text,#c1cbd9); }
 .orbit-ui :is(.wt-panel-head,.ca-panel-head,.op-section-head) h2 { line-height: 1.45; letter-spacing: -.015em; }
 .orbit-ui :is(.service-card h3,.demo-copy h3,.process-step h3,.auth-card h2,.widget-preview h2) { line-height: 1.3; letter-spacing: -.025em; }
 .orbit-ui :is(.legal-page h1,.widget-preview-intro h1,.auth-intro h1) { line-height: 1.2; letter-spacing: -.035em; }
@@ -92,7 +92,7 @@
 }
 .orbit-ui .workspace-tabs a { color: #c0cbdb; line-height: 1.5; }
 .orbit-ui .workspace-tabs a[aria-current=page] { background: linear-gradient(135deg,#ffffff1a,#ffffff04),#ff683b20; color: #ffd2bc; box-shadow: inset 0 0 0 1px #ffb59245,inset 0 1px #ffd3ba36; }
-.orbit-ui .workspace-links a { color: #b8c4d5; }
+.orbit-ui .workspace-links a { color: var(--brand-text,#b8c4d5); }
 .orbit-ui :is(.inbox-stats,.op-metrics,.ca-metrics,.wt-metrics) > div {
   background: var(--glass-fill); border: 1px solid var(--glass-line); border-top-color: var(--glass-edge);
   border-radius: 18px; -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter);
@@ -114,8 +114,8 @@
 }
 .orbit-ui :is([data-slot=dialog-content],[data-slot=alert-dialog-content]) { border-radius: 24px; }
 .orbit-ui :is([data-slot=dialog-description],[data-slot=alert-dialog-description]) { color: #c0cbd9; line-height: 1.75; }
-.orbit-ui :is(input:not([type=checkbox]):not([type=color]),textarea,[data-slot=select-trigger]) { background: #0e1725e8; color: #edf3fb; border-color: #9baec461; box-shadow: inset 0 1px 3px #0002; line-height: 1.5; }
-.orbit-ui :is(input,textarea)::placeholder { color: #9eacc0; opacity: 1; }
+.orbit-ui :is(input:not([type=checkbox]):not([type=color]),textarea,[data-slot=select-trigger]) { background: var(--brand-input,#0e1725e8); color: #edf3fb; border-color: var(--brand-edge,#9baec461); box-shadow: inset 0 1px 3px #0002; line-height: 1.5; }
+.orbit-ui :is(input,textarea)::placeholder { color: var(--brand-hint,#9eacc0); opacity: 1; }
 .orbit-ui :is(.button-outline,.wt-link-button,[data-slot=button][data-variant=outline]) { background: linear-gradient(135deg,#ffffff14,#ffffff04); border-color: #b8c8dc50; box-shadow: inset 0 1px #ffffff26; }
 .orbit-ui :is(.button-primary,.nav-cta,[data-slot=button][data-variant=default]) { background-image: linear-gradient(170deg,#ffffff30,transparent 62%); box-shadow: inset 0 1px #ffffff70,0 5px 18px #0002; }
 .orbit-ui .auth-card { background: var(--glass-light); color: #172235; border: 1px solid #ffffffa6; -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); box-shadow: 0 24px 75px #0004,inset 0 1px #fff; }

@@ -113,7 +113,7 @@ export default function SubscriptionView({ navigation, workspace, owner, subscri
   </section>;
 
   return <main className="op-page shell">
-    <WorkspaceNav active="subscription" owner={owner} {...navigation} clientId={workspace.id} tracking={!!workspace.tracking_enabled} whatsapp={!!workspace.whatsapp_enabled} calling={!!workspace.calling_enabled} subscribed={open} locked={locked}/>
+    <WorkspaceNav active="subscription" owner={owner} {...navigation} clientId={workspace.id} brand={workspace} tracking={!!workspace.tracking_enabled} whatsapp={!!workspace.whatsapp_enabled} calling={!!workspace.calling_enabled} subscribed={open} locked={locked}/>
     <header className="ws-header" id="workspace-content" tabIndex={-1}>
       <div>
         <h1>{locked ? "Subscribe to open your workspace" : managed ? "Manage subscription" : "Subscription"}</h1>

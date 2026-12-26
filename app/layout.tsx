@@ -5,6 +5,7 @@ import "./experience.css";
 import "./glass.css";
 import "./motion.css";
 import "./workspace.css";
+import "./workspace-light.css";
 import { ExperienceProvider } from "@/components/experience-provider";
 
 export const metadata: Metadata = {

@@ -1,4 +1,5 @@
 import { database } from "@/db/connection";
+import type { BrandedWorkspace, BrandLogo } from "@/lib/brand";
 import { hashValue } from "@/lib/enquiries";
 import { HttpError } from "@/lib/operations-access";
 import { workflowTemplates } from "@/lib/operations-shared";
@@ -7,9 +8,7 @@ import { billingSetup, lockOffSql, subscribedSql } from "@/lib/subscription-acce
 const DAY = 86400000;
 const IST = 19800000;
 
-export type Workspace = {
-  id: string;
-  name: string;
+export type Workspace = BrandedWorkspace & {
   created_at: number;
   tracking_enabled: number;
   whatsapp_enabled: number;
@@ -30,7 +29,15 @@ export type DashboardData = {
   generatedAt: number;
 };
 
-export async function createWorkspace(data: { requestId: string; name: string; email: string }, now = Date.now()) {
+/** Saves the logo in the same batch as the change it belongs to. An archived workspace is left alone. */
+export function saveLogo(client: string, logo: BrandLogo, now: number) {
+  return database().prepare(`INSERT INTO workspace_brands(client_id,image,accent,base,highlight,mode,backdrop,updated_at)
+    SELECT id,?,?,?,?,?,?,? FROM clients WHERE id=? AND active=1
+    ON CONFLICT(client_id) DO UPDATE SET image=excluded.image,accent=excluded.accent,base=excluded.base,highlight=excluded.highlight,mode=excluded.mode,backdrop=excluded.backdrop,updated_at=excluded.updated_at`)
+    .bind(logo.image, logo.accent, logo.base, logo.highlight, logo.mode, logo.backdrop, now, client);
+}
+
+export async function createWorkspace(data: { requestId: string; name: string; email: string; logo?: BrandLogo }, now = Date.now()) {
   const db = database();
   if (await db.prepare("SELECT id FROM clients WHERE id=?").bind(data.requestId).first()) {
     throw new HttpError(409, "Workspace already created. Refresh the workspace list.");
@@ -39,6 +46,7 @@ export async function createWorkspace(data: { requestId: string; name: string; e
   await db.batch([
     db.prepare("INSERT INTO clients(id,name,intake_key_hash,tracking_enabled,created_at) VALUES(?,?,?,0,?)")
       .bind(data.requestId, data.name, await hashValue(key), now),
+    ...(data.logo ? [saveLogo(data.requestId, data.logo, now)] : []),
     db.prepare("INSERT INTO memberships(id,client_id,email,role,created_at) VALUES(?,?,?,'admin',?)")
       .bind(crypto.randomUUID(), data.requestId, data.email.toLowerCase(), now),
     ...workflowTemplates.map(template => db.prepare("INSERT INTO workflows(id,client_id,template) VALUES(?,?,?)")
@@ -60,8 +68,8 @@ export async function workspaceDashboard(selected: string | null, now = Date.now
   const visible = `c.active=1 AND v.revoked_at IS NULL ${clientFilter}`;
   const [workspaces, archivedWorkspaces, totals, history, active, activity, subscriptions] = await Promise.all([
     db.prepare(`SELECT c.id,c.name,c.created_at,c.tracking_enabled,c.whatsapp_enabled,COALESCE(s.admin_enabled,0) AS calling_enabled,
-      COALESCE(d.is_demo,0) AS demo FROM clients c LEFT JOIN voice_settings s ON s.client_id=c.id
-      LEFT JOIN coaching_settings d ON d.client_id=c.id WHERE c.active=1 ORDER BY c.name COLLATE NOCASE,c.id`).all<Workspace>(),
+      COALESCE(d.is_demo,0) AS demo,b.accent,b.base,b.highlight,b.mode,b.backdrop,b.updated_at AS logo_at FROM clients c LEFT JOIN voice_settings s ON s.client_id=c.id
+      LEFT JOIN coaching_settings d ON d.client_id=c.id LEFT JOIN workspace_brands b ON b.client_id=c.id WHERE c.active=1 ORDER BY c.name COLLATE NOCASE,c.id`).all<Workspace>(),
     db.prepare(`SELECT c.id,c.name,COALESCE(c.archived_at,
       (SELECT MAX(a.created_at) FROM workspace_activity a WHERE a.client_id=c.id AND a.action='workspace_archived')) AS archived_at
       FROM clients c WHERE c.active=0 ORDER BY archived_at DESC,c.id`).all<DashboardData["archivedWorkspaces"][number]>(),

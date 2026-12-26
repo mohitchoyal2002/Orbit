@@ -36,6 +36,13 @@ export const workspaceActivity = sqliteTable("workspace_activity", {
   workspaceName: text("workspace_name").notNull(), action: text("action").notNull(),
   createdAt: integer("created_at").notNull(),
 }, t => [index("idx_workspace_activity_created").on(t.createdAt), index("idx_workspace_activity_client_created").on(t.clientId,t.createdAt)]);
+// A client's logo as a data URL, and the colours its dashboard theme is made from. No row means the OrbitFlow look.
+export const workspaceBrands = sqliteTable("workspace_brands", {
+  clientId: text("client_id").primaryKey().references(() => clients.id),
+  image: text("image").notNull(), accent: text("accent").notNull(), base: text("base").notNull(),
+  highlight: text("highlight").notNull(), mode: text("mode").notNull(), backdrop: text("backdrop").notNull(),
+  updatedAt: integer("updated_at").notNull(),
+});
 // Choices the studio owner makes for the whole platform. A missing row means the default.
 export const platformSettings = sqliteTable("platform_settings", {
   key: text("key").primaryKey(), value: text("value").notNull(),

@@ -1,15 +1,18 @@
 import { z } from "zod";
 import { database } from "@/db/connection";
+import { LOGO_LIMIT } from "@/lib/brand";
+import { backdrop, colour, logoImage } from "@/lib/brand-theme";
 import { body, endpoint, HttpError, ownerAccess, reply } from "@/lib/operations-access";
 import { OFFERS_PER_MONTH } from "@/lib/subscription";
-import { createWorkspace, workspaceDashboard } from "@/lib/workspaces";
+import { createWorkspace, saveLogo, workspaceDashboard } from "@/lib/workspaces";
 import { isDemoClient } from "@/lib/voice";
 
 const uuid = z.string().uuid();
 const name = z.string().trim().min(2).max(160);
+const logo = z.object({ image: logoImage, accent: colour, base: colour, highlight: colour, mode: z.enum(["dark", "light"]), backdrop }).strict();
 const actions = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("create"), requestId: uuid, name, email: z.string().trim().email().max(254) }).strict(),
-  z.object({ action: z.literal("rename"), client: uuid, name }).strict(),
+  z.object({ action: z.literal("create"), requestId: uuid, name, email: z.string().trim().email().max(254), logo: logo.optional() }).strict(),
+  z.object({ action: z.literal("rename"), client: uuid, name, logo: logo.nullable().optional() }).strict(),
   z.object({ action: z.literal("archive"), client: uuid, name }).strict(),
   z.object({ action: z.literal("restore"), client: uuid }).strict(),
   z.object({ action: z.literal("feature"), client: uuid, feature: z.enum(["tracking", "whatsapp", "calling"]), enabled: z.boolean() }).strict(),
@@ -26,7 +29,7 @@ export const GET = (request: Request) => endpoint(async () => {
 
 export const POST = (request: Request) => endpoint(async () => {
   const owner = await ownerAccess();
-  const data = await body(request, actions);
+  const data = await body(request, actions, LOGO_LIMIT + 4000);
   const db = database();
   const now = Date.now();
   if (data.action === "create") return reply(await createWorkspace(data, now), 201);
@@ -57,7 +60,7 @@ export const POST = (request: Request) => endpoint(async () => {
 
   const workspace = data.action === "rename" ? data.name : client.name;
   const action = data.action === "feature" ? `${data.feature}_${data.enabled ? "enabled" : "disabled"}`
-    : data.action === "rename" ? "workspace_renamed" : data.action === "offerLimit" ? "whatsapp_offers_changed" : "workspace_archived";
+    : data.action === "rename" ? data.logo === undefined || data.name !== client.name ? "workspace_renamed" : data.logo ? "logo_updated" : "logo_removed" : data.action === "offerLimit" ? "whatsapp_offers_changed" : "workspace_archived";
   const log = (actualName: string) => db.prepare(`INSERT INTO workspace_activity(id,client_id,workspace_name,action,created_at)
     SELECT ?,?,?,?,? WHERE changes()=1 AND EXISTS(SELECT 1 FROM clients WHERE id=?)`)
     .bind(crypto.randomUUID(), data.client, actualName, action, now, data.client);
@@ -66,6 +69,8 @@ export const POST = (request: Request) => endpoint(async () => {
     const [edit] = await db.batch([
       db.prepare("UPDATE clients SET name=? WHERE id=? AND active=1 RETURNING id").bind(workspace, data.client),
       log(workspace),
+      ...(data.logo ? [saveLogo(data.client, data.logo, now)] : []),
+      ...(data.logo === null ? [db.prepare("DELETE FROM workspace_brands WHERE client_id=?").bind(data.client)] : []),
     ]);
     if (!edit.results.length) throw new HttpError(409, "Workspace was removed. Refresh the dashboard.");
   } else if (data.action === "offerLimit") {
