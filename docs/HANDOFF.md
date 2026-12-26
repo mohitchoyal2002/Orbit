@@ -34,7 +34,7 @@ OrbitFlow helps service businesses in India follow up on their enquiries. The ow
 - Use the design skills by Emil Kowalski (<https://github.com/emilkowalski/skills>) for interface work, and follow `docs/DESIGN-MOTION.md`. Admin is light, the client workspace is dark, and the accent is `#ff8a5f`. A workspace with its own logo takes its colours from the logo, and is light or dark to suit it.
 - Check interface changes in a real browser from 320px to 1440px wide.
 - Never invent clients, numbers, prices or results. Show zero when there is nothing to count.
-- Do not commit, push or deploy unless the owner asks. A push to `main` deploys the live site when every check passes.
+- Do not commit, push or deploy unless the owner asks. When every check passes, a push to `qa` deploys the test site and a push to `main` deploys the live site.
 
 ## Where things stand
 
@@ -47,7 +47,7 @@ The owner chose to run it with Razorpay **test** keys for now, so no real money 
 | Admin dashboard, inbox, support requests, archive and restore | Built |
 | Client workspace and marketing redesign | Built |
 | Feature switches for each workspace | Built. AI tracking, WhatsApp and AI calling tabs show only when the admin turns them on |
-| Client logo, with a dashboard theme chosen by Gemini | Built and tested. It goes live with the first deploy from GitHub, which also applies migration `0016` |
+| Client logo, with a dashboard theme chosen by Gemini | Live since 26 December 2026 |
 | WhatsApp for clients: connect, chats, templates, campaigns | Built and tested against a fake Meta. **No real Meta account has been connected and no real message sent** |
 | Monthly offer limit and Meta cost estimate | Built. Payment for extra offers does not exist |
 | Subscriptions with UPI Autopay, invoices and admin totals | Live with Razorpay test keys. Subscribing and cancelling work there. **No real payment yet.** The owner turns the client lock on or off on the admin dashboard |
@@ -99,7 +99,7 @@ Commit `d938b14` renumbered the migrations: `0008_flippant_mindworm` came first 
 | 5 | Publish the lock switch | Agent | Done |
 | 6 | Replace the test keys with live keys, then try one live payment. Webhooks exist in both Razorpay modes with the same secret | Owner and agent | Task 5. Steps are in `docs/billing.md` |
 | 7 | Schedule every background task | Agent | Done as a Cloudflare cron |
-| 8 | Finish the Cloudflare move: clients, new keys, the two GitHub secrets for automatic deploys | Owner and agent | "Still to do" in `docs/cloudflare.md` |
+| 8 | Finish the Cloudflare move: clients and new keys | Owner and agent | "Still to do" in `docs/cloudflare.md` |
 | 9 | Apply to become a Solution Partner, then share the credit line with clients | Owner, then agent | Meta's approval |
 
 About task 7: `runAll` in `lib/runner.ts` runs everything. Work that was due over 24 hours ago is held as `waited_too_long` instead of being sent, and the owner can retry it. Client campaigns also move forward on every successful request to `/api/whatsapp` and every Meta webhook.
