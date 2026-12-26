@@ -9,7 +9,7 @@ There are two sites on Cloudflare, each with its own Worker, database and secret
 | Worker and database | `orbitflow` | `orbitflow-live` |
 | Settings in `cloudflare/wrangler.jsonc` | Top level | `env.live` |
 | Address | <https://orbitflow.orbitflow-work.workers.dev> | `www`, `app`, `admin` and the bare `orbitflow.work` |
-| Deploy | `npm run deploy:cloudflare` | `npm run deploy:cloudflare -- live` |
+| Deploy | `npm run deploy:cloudflare` | Push to `main`, or `npm run deploy:cloudflare -- live` |
 | Wrangler commands | `--env ""` | `--env live` |
 
 Both use Razorpay test keys and the five-minute schedule. The account is on Workers Paid.
@@ -19,7 +19,7 @@ Both use Razorpay test keys and the five-minute schedule. The account is on Work
 | Part | On ChatGPT Sites | On Cloudflare |
 | --- | --- | --- |
 | Settings | `.openai/hosting.json` and `vite.config.ts` | `cloudflare/wrangler.jsonc` |
-| Publishing | From ChatGPT | `npm run deploy:cloudflare -- live`, or GitHub once it is turned on |
+| Publishing | From ChatGPT | A push to `main`, or `npm run deploy:cloudflare -- live` |
 | Migrations | Applied while publishing | Applied by the same command, before the new code goes live |
 | Every five minutes | A GitHub workflow ran only the calling queue (removed) | A cron in `cloudflare/wrangler.jsonc` runs calls, follow-ups, alert emails, monthly reports, campaigns and cleanup (`runAll` in `lib/runner.ts`) |
 | Secrets | Sites settings | `npx wrangler secret put NAME --config cloudflare/wrangler.jsonc --env live` |
@@ -33,6 +33,23 @@ Both use Razorpay test keys and the five-minute schedule. The account is on Work
 - `/api/admin/export` gives the owner every row as SQL, except sign-in sessions and rate limits. The file holds customer data: keep it outside the repository and delete it after use. To restore it into an empty database, use `npx wrangler d1 execute orbitflow-live --remote --config cloudflare/wrangler.jsonc --env live --file FILE.sql`.
 - Keep the Workers Paid plan. Pages use 20 to 110 ms of CPU for each request (measured on 25 December 2026), and the Free plan allows 10 ms.
 - Keep the test site as it is (owner's decision). Never give both sites the same database.
+
+## Deploying from GitHub
+
+`.github/workflows/production-ci.yml` runs on every push to `main`:
+
+1. **Check:** migrations, types, the build, all tests and the calling gateway's tests. If one fails, nothing is deployed and the live site stays as it was.
+2. **Deploy:** new migrations, then the new code, to the **live** site. The test site is still deployed by hand.
+3. **Look:** the marketing, client and admin addresses must open. If one doesn't, the run turns red, but the new version stays live. To go back, use `npx wrangler rollback --name orbitflow-live`. It does not undo migrations.
+
+A pull request runs only the checks. "Run workflow" on the Actions page repeats a deploy without a new commit. To stop deploying, set the repository variable `CLOUDFLARE_DEPLOY` to `off`.
+
+It needs two repository secrets (Settings, Secrets and variables, Actions):
+
+- `CLOUDFLARE_ACCOUNT_ID`: `a76c1566b5ef4c2fe6485f3f3d2f249d`.
+- `CLOUDFLARE_API_TOKEN`: [create it with the permissions filled in](https://dash.cloudflare.com/?to=/:account/api-tokens&permissionGroupKeys=%5B%7B%22key%22%3A%22workers_scripts%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22workers_routes%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22d1%22%2C%22type%22%3A%22edit%22%7D%5D&name=GitHub%20deploy). It needs edit access to Workers Scripts, D1 and Workers Routes for `orbitflow.work`, and nothing else.
+
+The app's own keys are not in GitHub. They stay in Cloudflare, and a deploy keeps them.
 
 ## Domain and email
 
@@ -55,9 +72,9 @@ Create the workspaces and members again. Their IDs, intake keys and widget codes
 
 The owner pasted the keys into a chat on 25 December. Replace the Resend, Google, Gemini, Sarvam and Razorpay keys, and the Razorpay webhook secret, before real payments start.
 
-### 3. Deploy from GitHub
+### 3. Turn on deploying from GitHub
 
-In the GitHub repository, add the secrets `CLOUDFLARE_API_TOKEN` (permissions: Workers Scripts edit, D1 edit) and `CLOUDFLARE_ACCOUNT_ID`, and set the variable `CLOUDFLARE_DEPLOY` to `on`. Every push to `main` then deploys after all tests pass. To stop, change the variable.
+The workflow is ready. The owner adds the two secrets in "Deploying from GitHub", and the next push to `main` deploys.
 
 ### 4. Clean up after a few quiet days
 

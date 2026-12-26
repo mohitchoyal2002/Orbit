@@ -47,7 +47,7 @@ The domain, subdomains and SSL were configured and reported active. Preserve exi
 
 - GitHub repository: `mohitchoyal2002/Orbit`
 - The live and test sites run in the owner's Cloudflare account; see `docs/cloudflare.md`. The old Site's ID is in `.openai/hosting.json`; never create a replacement Site.
-- A GitHub push does not deploy until the GitHub deploy job is turned on.
+- A push to `main` deploys the live site after all checks pass. See `docs/cloudflare.md`.
 - Production runs as a Vinext/Cloudflare Worker deployment with a D1 binding named `DB`.
 - Additive Drizzle migrations are applied by `npm run deploy:cloudflare`. Never rewrite an already-published migration.
 
