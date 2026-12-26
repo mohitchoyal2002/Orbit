@@ -48,7 +48,8 @@ Apply migrations `0010`, `0011` and `0012` with the release. The client and admi
 - WhatsApp is off for every workspace until an admin turns it on. While it is off, the API refuses changes and nothing is sent.
 - Outside 24 hours from a person's last message, only an approved template can be sent.
 - Offers go only to leads with a phone number, a recorded opt-in that covers offers, and no opt-out. This is checked again just before each message is sent.
-- The widget wording covers offers from version 2 (`WHATSAPP_NOTICE_VERSION`). People who agreed to the earlier wording agreed only to course updates, so campaigns leave them out.
+- The widget wording covers offers from version 2 (`WHATSAPP_NOTICE_VERSION`). People who agreed to the earlier wording agreed only to updates, so campaigns leave them out.
+- Meta has not delivered marketing templates to phone numbers in the United States since April 2025 and gives no end date (checked in December 2026). Chats and utility templates still work. The campaign screen counts the +1 numbers in a group. Canada shares +1, so those people are counted, not left out.
 - A STOP reply opts out the contact and every lead with that number, and cancels templates waiting for them. Turning offers off inside WhatsApp does the same for that contact, and only WhatsApp can turn them on again. OrbitFlow has no button that undoes STOP.
 - Marketing templates always end with "Reply STOP to opt out".
 - A workspace gets 1,000 offers a month (`OFFERS_PER_MONTH` in `lib/subscription.ts`). The admin can set another number for one workspace in the **WhatsApp** tab, stored in `clients.whatsapp_offer_limit`. The month follows India time.

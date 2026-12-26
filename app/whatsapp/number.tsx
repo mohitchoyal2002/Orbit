@@ -8,8 +8,8 @@ import { dailyLimit, formatPhone, type WhatsAppConnection } from "@/lib/whatsapp
 import { useFacebookSignup } from "./connect";
 import { Problem, type Act } from "./workspace";
 
-const numbers = new Intl.NumberFormat("en-IN");
-const day = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "long" });
+const numbers = new Intl.NumberFormat("en");
+const day = new Intl.DateTimeFormat("en-IN", { dateStyle: "long" });
 const quality: Record<string, string> = { GREEN: "Good", YELLOW: "Fair. Some people blocked or reported your messages.", RED: "Low. Many people blocked or reported your messages." };
 const states = { connected: { label: "Connected", tone: "won" }, needs_pin: { label: "Not finished", tone: "new" }, attention: { label: "Needs attention", tone: "new" }, disconnected: { label: "Disconnected", tone: "lost" } };
 

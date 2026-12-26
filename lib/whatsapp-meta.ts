@@ -240,7 +240,7 @@ export async function createTemplate(clientId: string, input: TemplateInput) {
   const problem = templateProblem(input.body);
   if (problem) throw new HttpError(400, problem);
   const account = await openAccount(clientId), db = database(), now = Date.now(), body = input.body.trim(), names = templateVariables(body);
-  const examples = names.map(name => ({ param_name: name, example: name === "name" ? "Riya Sharma" : input.examples[name]?.trim() ?? "" }));
+  const examples = names.map(name => ({ param_name: name, example: name === "name" ? "Olivia Smith" : input.examples[name]?.trim() ?? "" }));
   const empty = examples.find(item => !item.example);
   if (empty) throw new HttpError(400, `Add an example for ${empty.param_name.replaceAll("_", " ")}.`);
   // Everyone who gets an offer must be able to see how to stop them.

@@ -11,8 +11,8 @@ import { MessagePreview } from "./preview";
 import TemplateFields, { draftReady, draftText, emptyDraft, type Draft } from "./template-fields";
 import type { Act } from "./workspace";
 
-const numbers = new Intl.NumberFormat("en-IN");
-const dates = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" });
+const numbers = new Intl.NumberFormat("en");
+const dates = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" });
 const states: Record<WhatsAppCampaign["status"], { label: string; tone: string }> = {
   sending: { label: "Sending", tone: "contacted" }, paused: { label: "Paused", tone: "new" }, done: { label: "Finished", tone: "won" }, cancelled: { label: "Cancelled", tone: "lost" },
 };
@@ -27,6 +27,7 @@ export default function Campaigns({ data, business, act, reload }: { data: Works
   const template = templates.find(item => item.id === draft.template);
   const count = (status: string) => data.audience.statuses.find(item => item.status === status)?.contacts ?? 0;
   const recipients = audience === "all" ? data.audience.total : count(audience);
+  const plusOne = audience === "all" ? data.audience.plusOne : data.audience.statuses.find(item => item.status === audience)?.plusOne ?? 0;
   const limit = dailyLimit(data.connection?.limit_tier ?? null);
   const left = offersLeft(data.offers), shortage = offerShortage(data.offers, recipients);
   const sending = data.campaigns.some(item => item.status === "sending");
@@ -77,8 +78,9 @@ export default function Campaigns({ data, business, act, reload }: { data: Works
                 {leadStatuses.map(status => <SelectItem key={status} value={status} disabled={!count(status)}>{audienceName(status)} ({numbers.format(count(status))})</SelectItem>)}
               </SelectContent>
             </Select>
-            {data.audience.updatesOnly > 0 && <small>{people(data.audience.updatesOnly)} agreed to course updates but not offers, so {data.audience.updatesOnly === 1 ? "it is" : "they are"} left out.</small>}
+            {data.audience.updatesOnly > 0 && <small>{people(data.audience.updatesOnly)} agreed to updates but not offers, so {data.audience.updatesOnly === 1 ? "it is" : "they are"} left out.</small>}
           </div>
+          {plusOne > 0 && <p className="wa-note">{people(plusOne)} {plusOne === 1 ? "has" : "have"} a +1 number. WhatsApp does not currently deliver offers to phones in the United States.</p>}
           {shortage && <p className="wa-note" id="wa-shortage">{shortage}</p>}
           {!shortage && limit !== null && recipients > limit && <p className="wa-note">WhatsApp lets your number start chats with {people(limit)} a day, so some of these may not go out. A smaller group is safer.</p>}
           <button className="button button-primary" aria-describedby={shortage ? "wa-shortage" : undefined} disabled={!recipients || !!shortage || sending || data.connection?.status !== "connected" || !draftReady(draft, template)}>{recipients ? `Review and send to ${people(recipients)}` : "No contacts to message"}</button>
@@ -88,8 +90,8 @@ export default function Campaigns({ data, business, act, reload }: { data: Works
       </form>
       <section className="ws-panel wa-preview" aria-labelledby="wa-preview">
         <h2 id="wa-preview">Preview</h2>
-        <MessagePreview business={business} header={template?.header} body={draftText(draft, template, "Riya Sharma")} footer={template?.footer} buttons={template?.buttons} empty="Choose a template to see the message."/>
-        <small>“Riya Sharma” is a sample name. Each contact sees their own.</small>
+        <MessagePreview business={business} header={template?.header} body={draftText(draft, template, "Olivia Smith")} footer={template?.footer} buttons={template?.buttons} empty="Choose a template to see the message."/>
+        <small>“Olivia Smith” is a sample name. Each contact sees their own.</small>
       </section>
     </div>
     <section className="ws-panel wa-history" aria-labelledby="wa-history">

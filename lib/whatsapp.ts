@@ -12,7 +12,7 @@ export type WorkspaceWhatsApp = {
   connection: WhatsAppConnection | null;
   totals: WhatsAppTotals;
   offers: OfferAllowance;
-  audience: { total: number; statuses: { status: string; contacts: number }[]; optedOut: number; updatesOnly: number };
+  audience: { total: number; statuses: { status: string; contacts: number; plusOne: number }[]; optedOut: number; updatesOnly: number; plusOne: number };
   unread: number;
   templates: WhatsAppTemplate[];
   campaigns: WhatsAppCampaign[];
@@ -44,7 +44,9 @@ const counts = `COUNT(CASE WHEN m.state='sent' THEN 1 END) AS sent,
   COUNT(CASE WHEN m.state='sent' AND m.at>=? THEN 1 END) AS month,
   COUNT(CASE WHEN m.state='waiting' THEN 1 END) AS waiting,
   COUNT(CASE WHEN m.state IN ('failed','review') THEN 1 END) AS attention`;
-// People who only agreed to course updates did not agree to offers, so marketing leaves them out.
+// WhatsApp does not deliver offers to phones in the United States. Canada shares the +1, so these people are counted and not left out.
+const plusOne = "l.phone LIKE '+1%'";
+// People who only agreed to updates did not agree to offers, so marketing leaves them out.
 const updatesOnly = `instr(l.consent_evidence,'${WHATSAPP_UPDATES_NOTICE.replaceAll("'", "''")}')>0`;
 // A number that opted out on any lead or in a chat is left out, even if another lead has the same number.
 const notStopped = `NOT EXISTS(SELECT 1 FROM leads o WHERE o.client_id=l.client_id AND o.phone=l.phone AND o.opted_out_at IS NOT NULL)
@@ -83,16 +85,17 @@ export async function workspaceWhatsApp(clientId: string, now = Date.now()): Pro
   const db = database();
   const [totals, statuses, contacts, connection, templates, campaigns, reasons, offers] = await Promise.all([
     db.prepare(`WITH ${messages} SELECT ${counts} FROM messages m WHERE m.client_id=?`).bind(monthStart(now), clientId).first<WhatsAppTotals>(),
-    db.prepare(`SELECT l.status,COUNT(DISTINCT l.phone) AS contacts FROM leads l WHERE ${reachable} GROUP BY l.status`)
-      .bind(clientId).all<{ status: string; contacts: number }>(),
+    db.prepare(`SELECT l.status,COUNT(DISTINCT l.phone) AS contacts,COUNT(DISTINCT CASE WHEN ${plusOne} THEN l.phone END) AS plusOne FROM leads l WHERE ${reachable} GROUP BY l.status`)
+      .bind(clientId).all<{ status: string; contacts: number; plusOne: number }>(),
     db.prepare(`SELECT (SELECT COUNT(DISTINCT l.phone) FROM leads l WHERE ${reachable}) AS total,
       (SELECT COUNT(*) FROM (SELECT phone FROM leads WHERE client_id=? AND phone!='' AND opted_out_at IS NOT NULL
         UNION SELECT COALESCE(phone,id) FROM whatsapp_contacts WHERE client_id=? AND opted_out_at IS NOT NULL)) AS opted_out,
       (SELECT COUNT(DISTINCT l.phone) FROM leads l WHERE l.client_id=? AND l.phone!='' AND l.consent_at IS NOT NULL AND ${updatesOnly} AND ${notStopped}
         AND NOT EXISTS(SELECT 1 FROM leads a WHERE a.client_id=l.client_id AND a.phone=l.phone AND a.consent_at IS NOT NULL AND NOT ${updatesOnly.replace("l.", "a.")})) AS updates_only,
       (SELECT COUNT(DISTINCT k.id) FROM whatsapp_contacts k JOIN whatsapp_messages m ON m.client_id=k.client_id AND m.contact_id=k.id AND m.direction='inbound'
-        AND m.updated_at>COALESCE(k.read_at,0) WHERE k.client_id=?) AS unread`)
-      .bind(clientId, clientId, clientId, clientId, clientId).first<{ total: number; opted_out: number; updates_only: number; unread: number }>(),
+        AND m.updated_at>COALESCE(k.read_at,0) WHERE k.client_id=?) AS unread,
+      (SELECT COUNT(DISTINCT l.phone) FROM leads l WHERE ${reachable} AND ${plusOne}) AS plus_one`)
+      .bind(clientId, clientId, clientId, clientId, clientId, clientId).first<{ total: number; opted_out: number; updates_only: number; unread: number; plus_one: number }>(),
     db.prepare("SELECT status,error_code,display_phone,verified_name,quality,limit_tier,on_app,token_expires_at,connected_at FROM whatsapp_accounts WHERE client_id=?").bind(clientId).first<WhatsAppConnection>(),
     db.prepare(`SELECT id,title,language,category,status,reason,sendable,header,body,footer,buttons,updated_at FROM whatsapp_templates
       WHERE client_id=? AND status NOT IN ('DELETED','PENDING_DELETION','ARCHIVED') ORDER BY created_at DESC,title LIMIT 500`).bind(clientId).all<Omit<WhatsAppTemplate, "buttons"> & { buttons: string }>(),
@@ -110,7 +113,7 @@ export async function workspaceWhatsApp(clientId: string, now = Date.now()): Pro
     connection,
     totals: totals ?? { sent: 0, month: 0, waiting: 0, attention: 0 },
     offers,
-    audience: { total: contacts?.total ?? 0, statuses: statuses.results, optedOut: contacts?.opted_out ?? 0, updatesOnly: contacts?.updates_only ?? 0 },
+    audience: { total: contacts?.total ?? 0, statuses: statuses.results, optedOut: contacts?.opted_out ?? 0, updatesOnly: contacts?.updates_only ?? 0, plusOne: contacts?.plus_one ?? 0 },
     unread: contacts?.unread ?? 0,
     templates: templates.results.map(row => ({ ...row, buttons: JSON.parse(row.buttons) })),
     campaigns: campaigns.results.map(row => ({ ...row, reasons: reasons.results.filter(item => item.campaign_id === row.id).map(({ code, count }) => ({ code, count })) })),
